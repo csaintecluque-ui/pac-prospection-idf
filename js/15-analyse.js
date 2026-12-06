@@ -56,7 +56,7 @@ function anGroups(tab,y){const G=new Map(),add=(key,lab,d,amt,flt)=>{let g=G.get
     else d.lignes.forEach(l=>{const gx=l.gx||/montant global/i.test(l.presta);add(gx?"~gx":l.presta,gx?"Sans détail (montant global importé d'Excel)":l.presta,d,lTot(l),gx?null:{pr:[l.presta]})})});
   return [...G.values()].sort((a,b)=>(a.key==="~gx")-(b.key==="~gx")||b.tot-a.tot)}
 function renderAnalyse(){const el=$("#view-analyse");if(!el)return;const y=AN.an,yp=String(+y-1),cy=String(new Date().getFullYear()),t=todayISO();
-  const yrs=[...new Set(S.devis.map(d=>(d.date||"").slice(0,4)).filter(Boolean).concat([cy]))].sort().reverse();
+  const yrs=[...new Set(S.devis.map(d=>(d.date||"").slice(0,4)).filter(Boolean).concat([cy],new Date().getMonth()>=8?[String(+cy+1)]:[]))].sort().reverse(); /* l'année suivante dès septembre : son objectif se prépare */
   const deb=anDebut(),n1=!!deb&&deb<=yp+"-01-31",nP=S.devis.filter(d=>d.statut!=="brouillon"&&(d.date||"").slice(0,4)===yp).length;
   const M=anMonths(y),P=anMonths(n1?yp:""),obj=Number((S.settings.dvObj||{})[y])||0,sum=(a,f)=>a.reduce((s,x)=>s+x[f],0);
   const accM=sum(M,"accM"),acc=sum(M,"acc"),lostM=sum(M,"lostM"),lost=sum(M,"lost"),env=sum(M,"env"),envM=sum(M,"envM"),real=sum(M,"real");
