@@ -318,6 +318,7 @@ async function handoffMode(){
     try{const d=await unpackData(raw),R=d.rows||[],blob=await buildEnrXlsx(R),go=()=>saveBlob(blob,enrName());go();$("#hoT").textContent="Fichier des comptes téléchargé";$("#hoP").textContent=pl(R.length,"compte")+" extrait"+(R.length>1?"s":"")+". Vous pouvez fermer cet onglet et revenir dans Notion.";const b=$("#hoBtn");b.hidden=false;b.onclick=go}
     catch(e){$("#hoT").textContent="Extraction impossible";$("#hoP").textContent="Revenez dans Notion et réessayez."}
     return true}
+  if(location.hash.startsWith("#pbiz=")){const raw=location.hash.slice(6);history.replaceState(null,"",location.pathname+location.search);bare();return await pbiHandoff(raw)}
   if(!location.hash.startsWith("#xlsz="))return false;
   const raw=location.hash.slice(6);history.replaceState(null,"",location.pathname+location.search);bare();
   $("#app").innerHTML='<div class="empty" style="padding:60px 20px"><h3 id="hoT">Préparation du fichier Excel…</h3><p id="hoP">Le téléchargement démarre dans un instant.</p><button class="btn primary" type="button" id="hoBtn" hidden>Télécharger à nouveau</button></div>';
