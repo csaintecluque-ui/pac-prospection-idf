@@ -55,7 +55,24 @@ function dvKpis(B){const X=B.map(d=>[d,dvSum(d)]),sum=(f,g)=>X.reduce((a,[d,s])=
   const dec=d=>d.statut==="accepte"||!dvLive(d),acc=cnt(d=>d.statut==="accepte"),n=cnt(dec),accM=sum(d=>d.statut==="accepte",(d,s)=>s.tot),decM=sum(dec,(d,s)=>s.tot);
   return {att:cnt(d=>d.statut==="attente"),attM:sum(d=>d.statut==="attente",(d,s)=>s.tot),acc,accM,taux:n?Math.round(acc/n*100):null,tauxM:decM?Math.round(accM/decM*100):null,
     real:sum(()=>true,(d,s)=>s.real),nf:sum(()=>true,(d,s)=>s.nf),reste:sum(d=>d.statut==="accepte",(d,s)=>s.reste),todo:cnt(d=>dvToDo(d)),
-    est:sum(dvLive,(d,s)=>s.est),estD:cnt((d,s)=>dvLive(d)&&s.estN>0),def:sum(dvLive,(d,s)=>s.def),rel:cnt(dvRel),tot:sum(()=>true,(d,s)=>s.tot),bro:cnt(d=>d.statut==="brouillon")}}
+    est:sum(dvLive,(d,s)=>s.est),estD:cnt((d,s)=>dvLive(d)&&s.estN>0),def:sum(dvLive,(d,s)=>s.def),rel:cnt(dvRel),tot:sum(()=>true,(d,s)=>s.tot),bro:cnt(d=>d.statut==="brouillon"),
+    broM:sum(d=>d.statut==="brouillon",(d,s)=>s.tot),emis:cnt(d=>d.statut!=="brouillon"),emisM:sum(d=>d.statut!=="brouillon",(d,s)=>s.tot),
+    ref:cnt(d=>d.statut==="refuse"),refM:sum(d=>d.statut==="refuse",(d,s)=>s.tot),ss:cnt(d=>d.statut==="sansuite"),ssM:sum(d=>d.statut==="sansuite",(d,s)=>s.tot)}}
+/* Synthèse lisible : montants d'abord (émis = gagnés + perdus + en attente), puis la barre de répartition */
+function dvSynth(K,per,tile,extra){const pc=v=>K.emisM?Math.round(v/K.emisM*100):0,perM=K.refM+K.ssM,per_=K.ref+K.ss;
+  const h=tile("tous","Devis émis"+(per?" · "+per:""),'<span class="num">'+eur(K.emisM)+'</span>',pl(K.emis,"devis","devis")+(K.bro?' · '+K.bro+' à envoyer ('+eur(K.broM)+')':''))+
+    tile("acceptes","Gagnés",'<span class="num">'+eur(K.accM)+'</span>',pl(K.acc,"devis","devis")+" · "+pc(K.accM)+" % du montant émis","ok")+
+    tile("perdus","Perdus",'<span class="num">'+eur(perM)+'</span>',pl(per_,"devis","devis")+(K.ref&&K.ss?" · refusés "+eur(K.refM)+" · sans suite "+eur(K.ssM):K.ss?" sans suite":K.ref?" refusés":""),"bad")+
+    tile("attente","En attente",'<span class="num">'+eur(K.attM)+'</span>',pl(K.att,"devis","devis")+(K.rel?' · <span class="late">'+K.rel+' à relancer</span>':''),"warn")+
+    tile("arealiser","Réalisé",'<span class="num">'+eur(K.real)+'</span>',"reste à réaliser "+eur(K.reste)+(K.todo?" · "+pl(K.todo,"devis","devis"):""))+(extra||"");
+  const w=v=>K.emisM?(v/K.emisM*100).toFixed(2):0;
+  const bar=K.emisM?'<div class="dv-rep"><div class="dv-bar" role="img" aria-label="Répartition du montant émis : gagnés '+pc(K.accM)+' %, perdus '+pc(perM)+' %, en attente '+pc(K.attM)+' %">'+
+    '<i class="g" style="width:'+w(K.accM)+'%"></i><i class="p" style="width:'+w(perM)+'%"></i><i class="a" style="width:'+w(K.attM)+'%"></i></div>'+
+    '<div class="dv-barl"><span><i class="g"></i>Gagnés '+pc(K.accM)+' %</span><span><i class="p"></i>Perdus '+pc(perM)+' %</span><span><i class="a"></i>En attente '+pc(K.attM)+' %</span>'+
+    (K.taux!=null?'<span class="grow" title="Gagnés ÷ (gagnés + refusés + sans suite) : les devis en attente ne comptent pas">Transformation des devis décidés : <b>'+K.tauxM+' %</b> en montant · <b>'+K.taux+' %</b> en nombre</span>':'')+'</div></div>':'';
+  return {tiles:h,bar}}
+function dvPer(){const U=DVUI,a=U.an.slice().sort(),f=U.mo.length||U.pr.length||U.cl.length||U.dp.length||nh(U.q);
+  return (a.length?(a.length>2?a.length+" années":a.join(", ")):"toutes années")+(f?" (filtrés)":"")}
 
 /* ---------- Doublons : même n° de devis et même compte (l'import Excel d'avant V3.46 créait un devis pour la commande et un autre pour ses factures) ---------- */
 let DVDUP=new Set();
@@ -77,7 +94,7 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
   if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Confirmer la fusion";return}dvFusion()});
 
 /* ---------- Page « Suivi des devis » ---------- */
-const DVV=[["tous","Tous",()=>true],["brouillon","À envoyer",d=>d.statut==="brouillon"],["attente","En attente",d=>d.statut==="attente"],["relance","À relancer",dvRel],
+const DVV=[["tous","Tous",()=>true],["brouillon","À envoyer",d=>d.statut==="brouillon"],["attente","En attente",d=>d.statut==="attente"],["relance","À relancer",dvRel],["acceptes","Acceptés",d=>d.statut==="accepte"],
   ["arealiser","Acceptés à réaliser",dvToDo],["realises","Réalisés",d=>d.statut==="accepte"&&d.lignes.length>0&&!dvToDo(d)],["perdus","Refusés / sans suite",d=>!dvLive(d)],["estim","Prélèvements estimatifs",d=>dvLive(d)&&d.lignes.some(lEst)],["avoir","Avec avoir",d=>!!d.avoir],["doublon","En double",d=>DVDUP.has(d.id)]];
 const DVF=["an","mo","pr","cl","dp"];
 const DVUI=(()=>{const d={vs:[],q:"",an:[],mo:[],pr:[],cl:[],dp:[],sorts:[{k:"date",dir:"desc"}],grp:"mois",open:{},lim:400};let o={};
@@ -161,12 +178,9 @@ function renderDevis(){const el=$("#view-devis");if(!el)return;
   let h=pageH("Suivi de prospection","Suivi des devis",pl(S.devis.length,"devis","devis")+' suivis · prélèvements <span class="est">en rouge : estimatifs</span>, <span class="def">en bleu : définitifs</span>',
     '<button class="btn ghost" type="button" data-act="dvcfg" title="Coûts d\'analyses (marge après labo) et règles d\'alerte sur les prestations associées">Contrôles et coûts</button><button class="btn ghost" type="button" data-act="dvexport">Exporter / Excel</button>'+(S.settings.dvxLast?'<button class="btn ghost" type="button" data-act="dvqn" title="Ce qui a changé lors du dernier import Excel">Quoi de neuf</button>':'')+'<button class="btn" type="button" data-act="dvimp" title="Devis Word (.docx) ou PDF, un ou plusieurs, ou export Excel des pièces (devis, commandes, factures) · ou glissez les fichiers sur la page">'+SV+'<path d="M8 10.5V2.5M4.8 5.6 8 2.4l3.2 3.2M2.5 10v3.5h11V10"/></svg>'+'Importer (Word, PDF ou Excel)</button><button class="btn primary" type="button" data-dvnew="1">'+I_PLUS+'Nouveau devis</button>');
   if(!S.devis.length){el.innerHTML=h+'<div class="list-wrap"><div class="empty"><h3>Aucun devis suivi pour l\'instant</h3><p>Pour chaque devis : le compte, les prestations, leur prix, les prélèvements (nombre × prix unitaire, estimatif en rouge puis définitif en bleu), puis les prestations réalisées au fil des interventions.</p><p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" type="button" data-act="dvimp">Importer (devis Word ou PDF, export Excel)</button><button class="btn primary" type="button" data-dvnew="1">'+I_PLUS+'Créer un devis</button></p><p class="sub">Vous pouvez aussi glisser vos devis .docx ou .pdf, ou votre export Excel, sur cette page.</p></div></div>';return}
-  const tile=(vv,lbl,val,sub,cls)=>'<button type="button" class="kpi click'+(DVUI.vs.length===1&&DVUI.vs[0]===vv?' on':'')+'" data-dvv="'+vv+'"><span class="lbl">'+lbl+'</span><span class="v'+(cls?' '+cls:'')+'">'+val+'</span><span class="d">'+sub+'</span></button>';
-  h+='<div class="dv-k">'+tile("attente","En attente",K.att,eur(K.attM)+(K.rel?' · <span class="late">'+K.rel+' à relancer</span>':''))+
-    tile("realises","Acceptés",K.acc,eur(K.accM)+(K.taux!=null?'<br>transformation <b title="Acceptés ÷ (acceptés + refusés + sans suite), en nombre de devis ; les devis en attente ne comptent pas">'+K.taux+' %</b> en nombre · <b title="Même calcul sur les montants HT">'+K.tauxM+' %</b> en montant':''))+
-    tile("realises","Réalisé",'<span class="num">'+eur(K.real)+'</span>',pl(K.nf,"prestation réalisée","prestations réalisées"))+
-    tile("arealiser","Reste à réaliser",'<span class="num">'+eur(K.reste)+'</span>',pl(K.todo,"devis","devis")+" accepté"+(K.todo>1?"s":"")+" en cours")+
-    tile("estim","Prélèvements",'<span class="num est">'+eur(K.est)+'</span>','<span class="est">'+pl(K.estD,"devis","devis")+' à confirmer</span>'+(K.def?' · <span class="def">'+eur(K.def)+' définitifs</span>':''))+'</div>';
+  const tile=(vv,lbl,val,sub,cls)=>'<button type="button" class="kpi click'+(vv!=="tous"&&DVUI.vs.length===1&&DVUI.vs[0]===vv?' on':'')+'" data-dvv="'+vv+'"><span class="lbl">'+lbl+'</span><span class="v'+(cls?' '+cls:'')+'">'+val+'</span><span class="d">'+sub+'</span></button>';
+  const SY=dvSynth(K,dvPer(),tile,tile("estim","Prélèvements estimatifs",'<span class="num est">'+eur(K.est)+'</span>','<span class="est">'+pl(K.estD,"devis","devis")+' à confirmer</span>'+(K.def?' · <span class="def">'+eur(K.def)+' définitifs</span>':'')));
+  h+='<div class="dv-k">'+SY.tiles+'</div>'+SY.bar;
   if(DUP.length){const x=DUP.reduce((s,g)=>s+g.length-1,0);
     h+='<div class="notice warn dv-dup"><span class="grow"><b>'+pl(DUP.length,"affaire en double","affaires en double")+'</b> (même n° de devis, même client) : '+pl(x,"devis de trop","devis de trop")+', leurs montants sont comptés deux fois dans les totaux et l\'analyse.</span>'+
       '<button class="btn" type="button" data-dvc="doublon">Voir</button><button class="btn danger" type="button" data-act="dvfus" title="Garde le devis le plus avancé de chaque affaire, complété par les autres (n° de pièces, notes, avoir), et supprime les autres">Fusionner</button></div>'}
@@ -235,11 +249,9 @@ function dvWidget(){const y=String(new Date().getFullYear()),all=S.devis,KA=dvKp
   const att=all.filter(d=>d.statut==="attente").sort((a,b)=>(a.date||"").localeCompare(b.date||"")),todo=all.filter(dvToDo).sort(dvSortD);
   const tile=(vv,lbl,val,sub)=>'<button type="button" class="dv-wk" data-dvv="'+vv+'"><span class="lbl">'+lbl+'</span><b>'+val+'</b><span class="sub">'+sub+'</span></button>';
   const row=(d,right)=>{const k=kOf(d.compteId),s=dvSum(d);return '<button type="button" class="dv-wr" data-dvid="'+esc(d.id)+'"><span class="grow"><b>'+esc(k?k.nom:"Compte ?")+'</b><span class="sub">'+esc([d.numero?"N° "+d.numero:"",d.objet||dvShort((d.lignes[0]||{}).presta)].filter(Boolean).join(" · "))+'</span></span>'+right(d,s)+'</button>'};
-  h+='<div class="dv-wks">'+tile("attente","En attente",'<span class="num">'+KA.att+'</span>',eur(KA.attM)+(KA.rel?' · <span class="late">'+KA.rel+' à relancer</span>':''))+
-    tile("realises","Acceptés "+y,'<span class="num">'+KY.acc+'</span>',eur(KY.accM)+(KY.taux!=null?' · transfo '+KY.taux+' % (nb) · '+KY.tauxM+' % (€)':''))+
-    tile("realises","Réalisé "+y,'<span class="num">'+eur(KY.real)+'</span>',pl(KY.nf,"prestation","prestations"))+
-    tile("arealiser","Reste à réaliser",'<span class="num">'+eur(KA.reste)+'</span>',pl(KA.todo,"devis","devis")+" en cours")+
-    tile("estim","Prélèvements",'<span class="num est">'+eur(KA.est)+'</span>','<span class="est">estimatifs</span>'+(KA.def?' · <span class="def">'+eur(KA.def)+' définitifs</span>':''))+'</div>';
+  const SY=dvSynth(KY,y,(vv,lbl,val,sub,cls)=>'<button type="button" class="dv-wk" data-dvv="'+vv+'"><span class="lbl">'+lbl+'</span><b'+(cls?' class="'+cls+'"':'')+'>'+val+'</b><span class="sub">'+sub+'</span></button>');
+  const avant=all.filter(d=>d.statut==="attente"&&(d.date||"").slice(0,4)<y);
+  h+='<div class="dv-wks">'+SY.tiles+'</div>'+SY.bar+(avant.length?'<p class="sub dv-avant">En attente aussi : '+pl(avant.length,"devis","devis")+' émis avant '+y+' ('+eur(avant.reduce((a,d)=>a+dvSum(d).tot,0))+'), dans la liste ci-dessous.</p>':'');
   const more=(n,v)=>n>5?'<button type="button" class="more" data-dvv="'+v+'">+ '+(n-5)+' autres</button>':'';
   h+='<div class="dv-wl"><div><h4>En attente de réponse <span class="num">'+att.length+'</span></h4>'+(att.length?att.slice(0,5).map(d=>row(d,(d,s)=>{const a=dvAge(d);return '<span class="r"><b class="num'+dvTotCls(s)+'">'+eur(s.tot)+'</b><span class="sub'+(dvRel(d)?' late':'')+'">'+(a!=null?(a?"depuis "+pl(a,"jour"):"aujourd'hui"):"")+'</span>'+(dvRel(d)?'<span class="dv-rl sm" data-dvrel="'+esc(d.id)+'" role="button" tabindex="0">Relancer</span>':'')+'</span>'})).join("")+more(att.length,"attente"):'<p class="hint">Aucun devis en attente.</p>')+'</div>'+
     '<div><h4>Acceptés, à réaliser <span class="num">'+todo.length+'</span></h4>'+(todo.length?todo.slice(0,5).map(d=>row(d,(d,s)=>'<span class="r"><b class="num'+dvTotCls(s)+'">'+eur(s.reste)+'</b><span class="sub">'+s.nf+' / '+s.n+' réalisée'+(s.nf>1?'s':'')+'</span></span>')).join("")+more(todo.length,"arealiser"):'<p class="hint">Aucune prestation en attente de réalisation.</p>')+'</div></div></div>';
