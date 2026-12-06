@@ -80,7 +80,7 @@ function renderAnalyse(){const el=$("#view-analyse");if(!el)return;const y=AN.an
     tile("Devis envoyés "+y,env,eur(envM))+tile("Transformation "+y,(pct(acc,acc+lost)??"–")+" %",(pct(accM,accM+lostM)??"–")+" % en montant · "+lost+" refusés"+(attY?" · "+attY+" en attente":""))+
     tile("Montant moyen accepté",acc?eur(accM/acc):"–","par devis accepté")+tile("Délai de réponse",dl.length?Math.round(dl.reduce((a,b)=>a+b,0)/dl.length)+" j":"–",dl.length?(dl.length<AN_DLMIN?"sur "+pl(dl.length,"devis","devis")+" seulement : peu fiable":"moyenne sur "+pl(dl.length,"devis","devis")):"dates de réponse manquantes")+
     (y===cy?tile("Prévisionnel",eur(pond),"en attente depuis moins de "+AN_DORM+" j : "+eur(attM)+" × "+Math.round(tx*100)+" % (transfo 12 mois)"+(dorm.length?" · "+pl(dorm.length,"devis dormant exclu","devis dormants exclus")+" ("+eur(dormM)+")":""))+
-      tile("Atterrissage estimé",eur(accM+pond),"acceptés + prévisionnel"+(obj?" · "+pct(accM+pond,obj)+" % de l'objectif":""),obj&&accM+pond>=obj?"ok":""):tile("Réalisé "+y,eur(real),"prestations réalisées"))+'</div>';
+      tile("Atterrissage estimé",eur(accM+pond),"acceptés + prévisionnel"+(obj?" · "+pct(accM+pond,obj)+" % de l'objectif":""),obj&&accM+pond>=obj?"ok":""):tile("Réalisé "+y,eur(real),"prestations réalisées"))+mgAnTile(y,tile)+'</div>';
   /* Comparaison impossible : on le dit plutôt que d'afficher un écart sans signification */
   const dM=deb?MOIS[+deb.slice(5,7)-1]+" "+deb.slice(0,4):"";
   if(deb&&deb.slice(0,4)===y&&deb>y+"-01-31")h+='<p class="hint an-n1">Année '+y+' partielle : le registre ne contient des devis qu\'à partir de '+dM+'.</p>';
@@ -96,6 +96,7 @@ function renderAnalyse(){const el=$("#view-analyse");if(!el)return;const y=AN.an
     (G.length?'<div class="list-wrap" style="border:0"><table class="tbl an-t"><thead><tr><th>'+esc((ANT.find(x=>x[0]===AN.tab)||ANT[0])[1].replace(/s de| de|s$/,"").trim())+'</th><th class="r">Devis</th><th>Montant total</th><th class="r">Acceptés</th><th class="r">Refusés</th><th class="r">En attente</th><th class="r">Transfo (nb · €)</th><th class="r">Moyen accepté</th></tr></thead><tbody>'+
       G.map(g=>'<tr'+(g.flt?' data-anf="'+esc(JSON.stringify(g.flt))+'"':'')+'><td><b>'+esc(g.lab)+'</b></td><td class="r num">'+g.n+'</td><td><div class="an-bar"><b style="width:'+(g.tot/mxT*100)+'%"><i style="width:'+(g.tot?g.accM/g.tot*100:0)+'%"></i></b><span class="num">'+eur(g.tot)+'</span></div></td><td class="r num">'+g.acc+' · '+eur(g.accM)+'</td><td class="r num">'+(g.lost?g.lost+' · '+eur(g.lostM):'—')+'</td><td class="r num">'+(g.att?eur(g.attM):'—')+'</td>'+
         '<td class="r num">'+(g.acc+g.lost?pct(g.acc,g.acc+g.lost)+' % · '+pct(g.accM,g.accM+g.lostM)+' %':'—')+'</td><td class="r num">'+(g.acc?eur(g.accM/g.acc):'—')+'</td></tr>').join("")+'</tbody></table></div>':'<p class="hint">Aucun devis en '+y+'.</p>')+'</div>';
+  h+=prAnalyse(y);
   el.innerHTML=h}
 document.addEventListener("click",e=>{if(S.tab!=="analyse"||!e.target.closest)return;const t=e.target.closest("button,tr[data-anf]");if(!t)return;const d=t.dataset;
   if(d.anan){AN.an=d.anan;anSave();renderAnalyse();return}

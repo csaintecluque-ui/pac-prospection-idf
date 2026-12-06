@@ -58,6 +58,8 @@ function renderNav(){
     return (g?'<div class="nav-g">'+esc(g)+'</div>':'')+'<button type="button" data-nav="'+k+'"'+(cur===k?' aria-current="page"':'')+' title="'+esc(l)+'">'+ic+'<span class="l">'+esc(l)+'</span>'+(n!==""&&n!=null?'<span class="nb'+(hot?' hot':'')+'">'+n+'</span>':'')+'</button>'}).join("");
 }
 const VIEWS_ALL=["tdb","agenda","comptes","compte","cibles","mailing","pac","bilan","devis","analyse"];
+/* Pages ajoutées par les modules suivants (tournées…) : XVIEW[nom] = fonction d'affichage */
+const XVIEW={};
 function showTab(k,arg,noPush){
   if(!VIEWS_ALL.includes(k))k="tdb";
   S.tab=k;if(k==="compte")S.kid=arg||S.kid;
@@ -77,7 +79,7 @@ function render(){
   renderNav();
   const t=S.tab;
   if(t==="tdb")renderTdb();else if(t==="agenda")renderAgenda();else if(t==="comptes")renderComptes();else if(t==="compte")renderCompte();
-  else if(t==="cibles")renderCibles();else if(t==="mailing")renderMailing();else if(t==="pac")renderPac();else if(t==="bilan")renderBilan();else if(t==="devis")renderDevis();else if(t==="analyse")renderAnalyse();else if(t==="cr")renderCR();else if(t==="swot")renderSwot();
+  else if(t==="cibles")renderCibles();else if(t==="mailing")renderMailing();else if(t==="pac")renderPac();else if(t==="bilan")renderBilan();else if(t==="devis")renderDevis();else if(t==="analyse")renderAnalyse();else if(t==="cr")renderCR();else if(t==="swot")renderSwot();else if(XVIEW[t])XVIEW[t]();
   if(window.scrollY!==sy)window.scrollTo(0,sy);
 }
 const pageH=(crumb,title,sub,tools)=>'<div class="page-h"><div class="grow">'+(crumb?'<span class="crumb">'+crumb+'</span>':'')+'<h2>'+title+'</h2>'+(sub?'<p class="sub">'+sub+'</p>':'')+'</div>'+(tools?'<div class="bar">'+tools+'</div>':'')+'</div>';
@@ -232,15 +234,18 @@ function openCompte(id,preset){const src=id?kOf(id):null;kmNew=!src;kmDel=false;
    (()=>{const au=famAuto(KM);return '<div class="f"><label class="lbl" for="km-fam">Famille de clients</label><select id="km-fam"><option value="">'+esc("Automatique"+(au?" : "+FNOM[au]:" (aucune trouvée)"))+'</option>'+FAMILLES.map(([c,n])=>'<option value="'+c+'"'+(KM.famille===c?' selected':'')+'>'+esc(n)+'</option>').join("")+'</select><p class="hint" style="margin:0">Par défaut, la famille est déduite de la typologie ou du segment. Choisissez-en une pour l\'imposer.</p></div>'})()+
    '<div class="row3"><div class="f"><label class="lbl" for="km-dept">Département</label><select id="km-dept"><option value="">—</option>'+DEPTS.map(([d,n])=>'<option value="'+d+'"'+(KM.dept===d?' selected':'')+'>'+esc(d+" · "+n)+'</option>').join("")+'</select></div>'+fld("km-ville","Ville",KM.ville)+fld("km-tel","Téléphone (standard)",KM.tel,"tel")+'</div>'+
    '<div class="row3">'+fld("km-adr","Adresse",KM.adresse)+fld("km-cp","Code postal",KM.cp,"text",' inputmode="numeric" maxlength="5"')+fld("km-web","Site web",KM.web,"text",' placeholder="www…"')+'</div>'+
-   '<div class="row"><div class="f"><label class="lbl" for="km-ag">Agence</label><input type="text" id="km-ag" list="kmAg" value="'+esc(KM.agence)+'"><datalist id="kmAg">'+ag.map(a=>'<option value="'+esc(a)+'">').join("")+'</datalist></div>'+fld("km-app","Apporteur interne",KM.apporteur)+'</div>'+fld("km-siret","SIRET",KM.siret,"text",' inputmode="numeric"')+
+   '<div class="row"><div class="f"><label class="lbl" for="km-ag">Agence</label><input type="text" id="km-ag" list="kmAg" value="'+esc(KM.agence)+'"><datalist id="kmAg">'+ag.map(a=>'<option value="'+esc(a)+'">').join("")+'</datalist></div>'+fld("km-app","Apporteur interne",KM.apporteur)+'</div>'+
+   '<div class="row">'+prField(KM)+'<div class="f"><label class="lbl" for="km-siret">SIRET</label><input type="text" id="km-siret" value="'+esc(KM.siret)+'" inputmode="numeric" autocomplete="off"><p class="hint sir-h" id="kmSirH">'+sirHint(KM.siret)+'</p></div></div>'+
    ta("km-not","Notes sur le compte",KM.notes,4,"Organisation, patrimoine, contrats en place, concurrence…")+
   '</form></div><div class="df">'+(kmNew?'':'<button class="btn danger" type="button" data-act="kdel">Supprimer</button><button class="btn ghost" type="button" data-act="kmerge">Fusionner avec…</button>')+'<span class="grow"></span><button class="btn" type="button" data-act="mclose">Annuler</button><button class="btn primary" type="button" data-act="ksave">'+(kmNew?'Créer le compte':'Enregistrer')+'</button></div>',"compte");
   setTimeout(()=>{const f=$("#km-nom");if(f&&kmNew)f.focus({preventScroll:true})},40)}
-function kmRead(){const k=KM;k.nom=vOf("km-nom");k.segment=$("#km-seg").value;k.typologie=vOf("km-typo");const kf=$("#km-fam");if(kf)k.famille=kf.value;k.dept=$("#km-dept").value;k.ville=vOf("km-ville");k.tel=vOf("km-tel");k.adresse=vOf("km-adr");k.web=vOf("km-web");k.cp=vOf("km-cp");k.siret=vOf("km-siret").replace(/\s/g,"");if(!k.dept&&cpDept(k.cp))k.dept=cpDept(k.cp);k.agence=vOf("km-ag");k.apporteur=vOf("km-app");k.notes=vOf("km-not");const kg=$("#km-grp");if(kg)k._grp=kg.value.trim();else delete k._grp}
-function kSave(){kmRead();const k=KM;
+function kmRead(){const k=KM;k.nom=vOf("km-nom");k.segment=$("#km-seg").value;k.typologie=vOf("km-typo");const kf=$("#km-fam");if(kf)k.famille=kf.value;k.dept=$("#km-dept").value;k.ville=vOf("km-ville");k.tel=vOf("km-tel");k.adresse=vOf("km-adr");k.web=vOf("km-web");k.cp=vOf("km-cp");k.siret=vOf("km-siret").replace(/\s/g,"");if(!k.dept&&cpDept(k.cp))k.dept=cpDept(k.cp);k.agence=vOf("km-ag");k.apporteur=vOf("km-app");k.notes=vOf("km-not");const kp=$("#km-presc");if(kp)k._presc=kp.value;const kg=$("#km-grp");if(kg)k._grp=kg.value.trim();else delete k._grp}
+function kSave(force){kmRead();const k=KM;
   if(!k.nom){toast("Renseignez le nom du compte.");$("#km-nom").focus({preventScroll:true});return}
   const other=findCompte(k.nom);
   if(other&&other.id!==k.id){const n=$("#kmDup");n.hidden=false;n.innerHTML='<b>Un compte porte déjà ce nom</b> : '+esc(other.nom)+'. <button class="btn" type="button" data-kopen="'+esc(other.id)+'">Ouvrir ce compte</button>'+(kmNew?'':' <button class="btn" type="button" data-act="kmergeto" data-to="'+esc(other.id)+'">Fusionner dans ce compte</button>');return}
+  if("_presc" in k){const pe=prResolve(k,k._presc);delete k._presc;if(pe){const n=$("#kmDup");n.hidden=false;n.innerHTML=pe;return}}
+  if(!force){const w=kQualWarn(k,kmNew);if(w){const n=$("#kmDup");n.hidden=false;n.innerHTML=w+' <button class="btn" type="button" data-act="ksaveforce">Enregistrer quand même</button>';n.scrollIntoView({block:"nearest"});return}}
   if(!grpApply(k))return;
   const wasNew=kmNew;put("comptes",k);
   cibOf(k.id).forEach(c=>{c.compte=k.nom});bump();
@@ -249,7 +254,7 @@ function kSave(){kmRead();const k=KM;
 function kDelete(btn){const k=KM,nc=cibOf(k.id).length,nm=mlOf(k.id).length,nd=dvOf(k.id).length;
   if(nc||nm||nd){toast("Ce compte a "+[nc?pl(nc,"cible"):"",nm?pl(nm,"ligne")+" de mailing":"",nd?pl(nd,"devis","devis"):""].filter(Boolean).join(" et ")+" : supprimez-les ou fusionnez le compte.");return}
   if(!kmDel){kmDel=true;btn.classList.add("armed");btn.textContent="Supprimer le compte, ses contacts et ses actions"+(sitesOf(k.id).length?" (ses "+pl(sitesOf(k.id).length,"site")+" seront détachés)":"");return}
-  const id=k.id;hDel(id);S.comptes.forEach(x=>{if(x.groupeId===id)x.groupeId=""});S.contacts=S.contacts.filter(c=>c.compteId!==id);S.actions=S.actions.filter(a=>a.compteId!==id);drop("comptes",id);
+  const id=k.id;hDel(id);S.comptes.forEach(x=>{if(x.groupeId===id)x.groupeId="";if(x.prescId===id)x.prescId=""});S.devis.forEach(d=>{if(d.prescId===id)d.prescId=""});S.contacts=S.contacts.filter(c=>c.compteId!==id);S.actions=S.actions.filter(a=>a.compteId!==id);drop("comptes",id);
   closeModal();lsSave();showTab("comptes");toast("Compte supprimé")}
 function kMergeMenu(){kmRead();const k=KM;
   showModal(mHead("Fusionner","Fusionner « "+esc(k.nom)+" » dans un autre compte")+
@@ -267,6 +272,7 @@ function mergeComptes(srcId,dstId){const a=kOf(srcId),b=kOf(dstId);if(!a||!b||a.
   S.devis.forEach(d=>{if(d.compteId===a.id){d.compteId=b.id;if(map[d.contactId])d.contactId=map[d.contactId]}});
   S.liens.forEach(l=>{if(l.owner==="compte"&&l.ownerId===a.id)l.ownerId=b.id});
   S.comptes.forEach(x=>{if(x.groupeId===a.id)x.groupeId=b.id});if(b.groupeId===b.id||b.groupeId===a.id)b.groupeId="";
+  S.comptes.forEach(x=>{if(x.prescId===a.id)x.prescId=b.id});S.devis.forEach(d=>{if(d.prescId===a.id)d.prescId=b.id});if(b.prescId===b.id||b.prescId===a.id)b.prescId="";
   S.comptes=S.comptes.filter(x=>x.id!==a.id);b.majLe=now();bump();grpRepair();restage(b.id);return true}
 function kMergeGo(toId){const dst=toId?kOf(toId):findCompte(vOf("km-to"));const src=KM;
   if(!dst){toast("Choisissez un compte existant dans la liste.");return}

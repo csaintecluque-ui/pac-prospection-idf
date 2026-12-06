@@ -16,11 +16,11 @@ const byPrio=(a,b)=>(a.prio||"9").localeCompare(b.prio||"9")||a.ordre-b.ordre||(
 const PUI=(()=>{try{return Object.assign({f:"",sort:"prio"},JSON.parse(localStorage.getItem("pac-idf-ui")||"{}"))}catch(e){return {f:"",sort:"prio"}}})();
 const puiSave=()=>{try{localStorage.setItem("pac-idf-ui",JSON.stringify(PUI))}catch(e){}};
 const curQ=()=>Math.floor(new Date().getMonth()/3)+1;
-function pacKpis(p,st){
-  if(!p.campagnes.length&&!(p.secteurs||[]).length)return "";
+function pacKpis(p,st){const px=prPacKpis(p);
+  if(!p.campagnes.length&&!(p.secteurs||[]).length)return px;
   const L=[["Cibles",st.n,""],["Visites réalisées",st.visites,p.obj.visites],["Opportunités",st.opps,p.obj.opps],["Devis",st.devis,p.obj.devis],["CA conclu",st.ca,p.obj.ca,true]];
   return '<div class="pks">'+L.map(([l,v,o,money])=>{const ob=Number(o)||0,f=x=>money?eur(x):x;
-    return '<div class="pk"><span>'+l+'</span><b>'+f(v)+(ob?' / '+f(ob):'')+'</b></div>'+(ob?'<div class="pbar"><i'+(v>=ob?' class="ok"':'')+' style="width:'+Math.min(100,Math.round(v/ob*100))+'%"></i></div>':'')}).join("")+'</div>';
+    return '<div class="pk"><span>'+l+'</span><b>'+f(v)+(ob?' / '+f(ob):'')+'</b></div>'+(ob?'<div class="pbar"><i'+(v>=ob?' class="ok"':'')+' style="width:'+Math.min(100,Math.round(v/ob*100))+'%"></i></div>':'')}).join("")+'</div>'+px;
 }
 function pacTable(lines,statsOf,ro){
   const q=curQ(),dash='<span class="sub">—</span>';

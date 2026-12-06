@@ -1413,3 +1413,69 @@ details.swi-g[open]>summary::before{content:"▾"}
 .swi-sum .sw-tag{margin-right:2px}
 .swi-bulk{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:6px 0 2px}
 .swi-bulk select{width:auto;min-width:240px;max-width:100%;padding:5px 7px}
+
+/* ================= V3.53 · Prescripteurs, tournées, qualité des comptes, contrôles des devis, thème ================= */
+.ok-t{color:var(--ok);display:inline-flex;align-items:center;gap:4px}.ok-t svg{width:12px;height:12px}
+.bad-t{color:var(--bad)}
+.pill.sir-bad{background:var(--bad-soft);color:var(--bad);font-size:11px;padding:1px 7px;vertical-align:1px}
+.sir-h{min-height:1.2em}
+/* Prescripteurs */
+.pr-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;background:var(--surface-2);border-radius:var(--r);padding:10px 12px}
+.pr-k>div{display:flex;flex-direction:column;gap:2px;min-width:0}.pr-k b{font:500 17px/1.25 var(--f-num)}.pr-k .sub{font-size:12px}
+.pr-t{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.pr-r{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.pr-r.lv2{padding-left:18px}.pr-r.lv3{padding-left:36px}.pr-r.lv4{padding-left:54px}
+.pr-r{flex-direction:column;align-items:flex-start;gap:2px}.pr-r .lk{font-weight:500}.pr-v{color:var(--muted);margin-right:4px}
+.pr-r .ty{white-space:nowrap}.pr-m b{color:var(--fg)}
+.pr-x{display:flex;flex-direction:column;gap:4px}.pr-x>.lbl{margin-top:4px}
+.pr-dl{display:flex;flex-direction:column;min-width:0;flex:1}.pr-dr{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.pr-d{display:flex;gap:10px;align-items:center;width:100%;background:none;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.pr-d:hover{border-color:var(--muted)}
+.pr-pks{border-top:1px dashed var(--line);margin-top:4px;padding-top:4px}
+.pr-tb{min-width:760px}.pr-tb tr[data-kid]{cursor:pointer}.pr-tb tr[data-kid]:hover td{background:var(--surface-2)}
+/* Qualité des comptes */
+.kq{display:flex;flex-direction:column;gap:12px}.kq>*,.cfg>*{flex-shrink:0}
+.kq-p{display:grid;grid-template-columns:170px minmax(0,1fr) minmax(0,1fr);gap:10px;border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.kq-s{display:flex;flex-direction:column;gap:4px;align-items:flex-start}.kq-s b{font-size:18px}.kq-s .sub{font-size:12px}
+.kq-k{display:flex;flex-direction:column;gap:3px;background:var(--surface-2);border-radius:6px;padding:8px 10px;min-width:0}
+.kq-k .btn{align-self:flex-start;margin-top:4px;padding:4px 10px}
+.kq .btn.armed,.cfg .btn.armed{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.kq-t{min-width:640px}
+@media (max-width:760px){.kq-p{grid-template-columns:minmax(0,1fr)}}
+/* Contrôles des devis */
+.dv-al ul{margin:6px 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.dv-al li{display:flex;gap:10px;align-items:center}.dv-al li .btn{padding:3px 9px;font-size:12.5px;white-space:nowrap}
+.dv-al .hint{margin:0}
+.dv-tot:has(>div:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+.mg-na{color:var(--muted)}
+.cfg{display:flex;flex-direction:column;gap:18px}
+.cfg-c{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 18px}
+.cfg-ci{display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0;font-size:13px}
+.cfg-ci .dv-eu{width:110px;flex:none}.cfg-ci.cfg-dflt{font-weight:600}
+.cfg-r{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.cfg-rl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+@media (max-width:760px){.cfg-rl{grid-template-columns:minmax(0,1fr)}}
+/* Tournées */
+.tr-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.tr-row>.f{min-width:140px}.tr-set .tr-row>.f:not(.tr-dep){flex:0 0 150px}.tr-row .tr-dep{flex:1 1 320px}
+.tr-row .hint.tr-x{flex:1 1 260px;align-self:center}
+.tr-inl{display:inline-flex;gap:6px;align-items:center}.tr-inl input[type=text]{flex:1;min-width:0}
+.tr-dep .tr-inl{display:flex}
+.tr-inl input[type=number]{width:62px}
+.tr-ret{align-self:center;margin-bottom:6px}
+.tr-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tr-prog{font:500 13px var(--f-num);color:var(--accent)}
+.tr-t{min-width:720px}.tr-t tr.on td{background:var(--accent-soft)}
+.tr-g{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.tr-g svg{width:12px;height:12px}
+.tr-g.ok{color:var(--ok)}.tr-g.warn{color:var(--warn)}.tr-g.bad{color:var(--bad)}
+.tr-svg{width:100%;max-height:300px;background:var(--surface-2);border-radius:var(--r)}
+.tr-ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.tr-ol li{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.tr-ol li.dep{display:block;color:var(--muted);font-size:13px}
+.tr-ol li>.grow{flex:1;min-width:0}
+.tr-n{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.tr-tm{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.tr-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* Thème */
+.side-f .th-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.side-f .th-row .th-btn{width:auto;font-size:11.5px;padding:3px 8px;gap:5px}.side-f .th-btn svg{width:13px;height:13px}

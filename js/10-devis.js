@@ -20,9 +20,10 @@ const nb0=v=>{const n=parseFloat(String(v==null?"":v).replace(/[\s€]/g,"").rep
 const eur2=n=>(Number(n)||0).toLocaleString("fr-FR",{maximumFractionDigits:2})+" €";
 const dvPrelDef=p=>{const g=DV_CAT.findIndex(c=>c[1].includes(p));return g===0||g===1};
 function dvLblank(p){return {id:uid(),presta:p||"",prix:"",pOn:dvPrelDef(p||""),nb:"",pu:"",def:false,faite:false,faiteLe:""}}
-function dvblank(){return {compteId:"",contactId:"",numero:"",date:todayISO(),objet:"",statut:"attente",dateRep:"",notes:"",lignes:[]}}
+function dvblank(){return {compteId:"",contactId:"",numero:"",date:todayISO(),objet:"",statut:"attente",dateRep:"",notes:"",lignes:[],prescId:"",alIgn:[]}}
 function dvnorm(x){const o=Object.assign(dvblank(),x||{});
   o.lignes=(Array.isArray(o.lignes)?o.lignes:[]).map(l=>{const r=Object.assign(dvLblank(),l||{});if(!r.id)r.id=uid();r.pOn=!!r.pOn;r.def=!!r.def;r.faite=!!r.faite;return r});
+  if(!Array.isArray(o.alIgn))o.alIgn=[];if(typeof o.prescId!=="string")o.prescId="";
   if(!DVL[o.statut])o.statut="attente";return o}
 /* Montants : prix de la prestation + nombre de prélèvements × prix unitaire */
 const lPrel=l=>l.pOn?nb0(l.nb)*nb0(l.pu):0,lTot=l=>nb0(l.prix)+lPrel(l),lHasP=l=>!!l.pOn&&nb0(l.nb)>0,lEst=l=>lHasP(l)&&!l.def;
@@ -158,7 +159,7 @@ function renderDevis(){const el=$("#view-devis");if(!el)return;
   const KS=[...new Set(S.devis.map(d=>d.compteId))].map(kOf).filter(Boolean),uq=f=>[...new Set(KS.map(f).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
   const fams=FAMILLES.filter(([c])=>KS.some(k=>famOf(k)===c)),segs=uq(k=>k.segment),typs=uq(k=>k.typologie),tys=TYPES.filter(t=>KS.some(k=>k.type===t)),dps=DEPTS.filter(([c])=>KS.some(k=>k.dept===c));
   let h=pageH("Suivi de prospection","Suivi des devis",pl(S.devis.length,"devis","devis")+' suivis · prélèvements <span class="est">en rouge : estimatifs</span>, <span class="def">en bleu : définitifs</span>',
-    '<button class="btn ghost" type="button" data-act="dvexport">Exporter / Excel</button>'+(S.settings.dvxLast?'<button class="btn ghost" type="button" data-act="dvqn" title="Ce qui a changé lors du dernier import Excel">Quoi de neuf</button>':'')+'<button class="btn" type="button" data-act="dvimp" title="Devis Word (.docx) ou PDF, un ou plusieurs, ou export Excel des pièces (devis, commandes, factures) · ou glissez les fichiers sur la page">'+SV+'<path d="M8 10.5V2.5M4.8 5.6 8 2.4l3.2 3.2M2.5 10v3.5h11V10"/></svg>'+'Importer (Word, PDF ou Excel)</button><button class="btn primary" type="button" data-dvnew="1">'+I_PLUS+'Nouveau devis</button>');
+    '<button class="btn ghost" type="button" data-act="dvcfg" title="Coûts d\'analyses (marge après labo) et règles d\'alerte sur les prestations associées">Contrôles et coûts</button><button class="btn ghost" type="button" data-act="dvexport">Exporter / Excel</button>'+(S.settings.dvxLast?'<button class="btn ghost" type="button" data-act="dvqn" title="Ce qui a changé lors du dernier import Excel">Quoi de neuf</button>':'')+'<button class="btn" type="button" data-act="dvimp" title="Devis Word (.docx) ou PDF, un ou plusieurs, ou export Excel des pièces (devis, commandes, factures) · ou glissez les fichiers sur la page">'+SV+'<path d="M8 10.5V2.5M4.8 5.6 8 2.4l3.2 3.2M2.5 10v3.5h11V10"/></svg>'+'Importer (Word, PDF ou Excel)</button><button class="btn primary" type="button" data-dvnew="1">'+I_PLUS+'Nouveau devis</button>');
   if(!S.devis.length){el.innerHTML=h+'<div class="list-wrap"><div class="empty"><h3>Aucun devis suivi pour l\'instant</h3><p>Pour chaque devis : le compte, les prestations, leur prix, les prélèvements (nombre × prix unitaire, estimatif en rouge puis définitif en bleu), puis les prestations réalisées au fil des interventions.</p><p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" type="button" data-act="dvimp">Importer (devis Word ou PDF, export Excel)</button><button class="btn primary" type="button" data-dvnew="1">'+I_PLUS+'Créer un devis</button></p><p class="sub">Vous pouvez aussi glisser vos devis .docx ou .pdf, ou votre export Excel, sur cette page.</p></div></div>';return}
   const tile=(vv,lbl,val,sub,cls)=>'<button type="button" class="kpi click'+(DVUI.vs.length===1&&DVUI.vs[0]===vv?' on':'')+'" data-dvv="'+vv+'"><span class="lbl">'+lbl+'</span><span class="v'+(cls?' '+cls:'')+'">'+val+'</span><span class="d">'+sub+'</span></button>';
   h+='<div class="dv-k">'+tile("attente","En attente",K.att,eur(K.attM)+(K.rel?' · <span class="late">'+K.rel+' à relancer</span>':''))+
@@ -282,7 +283,7 @@ function dvTotHTML(d){const s=dvSum(d);
   return '<div><span class="lbl">Prestations</span><b class="num">'+eur2(s.presta)+'</b><span class="sub">'+pl(s.n,"prestation")+'</span></div>'+
    '<div><span class="lbl">Prélèvements</span><b class="num">'+(s.est||s.def?(s.est?'<span class="est">'+eur2(s.est)+'</span>':'')+(s.est&&s.def?' + ':'')+(s.def?'<span class="def">'+eur2(s.def)+'</span>':''):eur2(0))+'</b><span class="sub">'+([s.nbE?'<span class="est">'+s.nbE+' estimatif'+(s.nbE>1?'s':'')+'</span>':'',s.nbD?'<span class="def">'+s.nbD+' définitif'+(s.nbD>1?'s':'')+'</span>':''].filter(Boolean).join(" · ")||"aucun")+'</span></div>'+
    '<div class="t"><span class="lbl">Total HT'+(s.estN?' · estimatif':'')+'</span><b class="num'+dvTotCls(s)+'">'+eur2(s.tot)+'</b></div>'+
-   '<div><span class="lbl">Réalisé</span><b class="num">'+eur2(s.real)+'</b><span class="sub">'+s.nf+' / '+pl(s.n,"prestation")+'</span></div>'}
+   '<div><span class="lbl">Réalisé</span><b class="num">'+eur2(s.real)+'</b><span class="sub">'+s.nf+' / '+pl(s.n,"prestation")+'</span></div>'+mgTile(d)}
 function dvCatHTML(){const have=new Map();DV.lignes.forEach(l=>have.set(l.presta,(have.get(l.presta)||0)+1));
   return '<div class="dv-cat"><p class="hint" style="margin:0">Cliquez sur les prestations du devis : chacune ajoute une ligne. Les repérages et l\'amiante dans l\'air ouvrent aussi les prélèvements.</p>'+
    DV_CAT.map(([g,L])=>'<div class="g"><span>'+esc(g)+'</span><div class="chips">'+L.map(p=>'<button type="button" class="chip" data-dvadd="'+esc(p)+'" aria-pressed="'+have.has(p)+'">'+(have.has(p)?I_CHECK:I_PLUS)+esc(p)+(have.get(p)>1?'<span class="n num">×'+have.get(p)+'</span>':'')+'</button>').join("")+'</div></div>').join("")+'</div>'}
@@ -300,12 +301,13 @@ function dvDraw(first){const d=DV,k=kOf(d.compteId),cts=k?ctOf(k.id):[];
     fld("dv-date","Date du devis",d.date,"date")+
     (rep?fld("dv-rep",d.statut==="accepte"?"Accepté le":"Réponse le",d.dateRep,"date"):'<div class="f dv-sp"></div>')+
     '<div class="f s4"><span class="lbl">Statut</span><div class="seg dv-seg" role="group" aria-label="Statut du devis">'+DVST.map(([s,l])=>'<button type="button" data-dvst="'+s+'" aria-pressed="'+(d.statut===s)+'">'+esc(l)+'</button>').join("")+'</div></div>'+
+    prDvField(d)+
    '</div>'+
    '<div class="dv-sec"><div class="dv-sh"><h3>Prestations du devis</h3><button class="btn'+(DVCAT?' primary':'')+'" type="button" data-act="dvcat" aria-pressed="'+DVCAT+'">'+(DVCAT?'Fermer le catalogue':I_PLUS+'Catalogue des prestations')+'</button><button class="btn ghost" type="button" data-act="dvfree">'+I_PLUS+'Prestation libre</button></div>'+
     (DVCAT?dvCatHTML():'')+
     '<datalist id="dvCatL">'+DV_ALL.concat(custom).map(p=>'<option value="'+esc(p)+'">').join("")+'</datalist>'+
     (d.lignes.length?'<div class="dv-lines"><div class="dv-lh"><span>Prestation</span><span>Prix HT</span><span>Prélèvements : nombre × prix unitaire</span><span class="r">Montant HT</span><span>Réalisation</span><span></span></div>'+d.lignes.map(dvLineHTML).join("")+'</div>':'<p class="hint">Aucune prestation pour l\'instant : ouvrez le catalogue et cliquez sur les prestations du devis.</p>')+
-    '<div class="dv-tot" id="dvTot">'+dvTotHTML(d)+'</div>'+
+    '<div class="dv-tot" id="dvTot">'+dvTotHTML(d)+'</div>'+'<div id="dvAl">'+dvAlertsHTML(d)+'</div>'+
     '<p class="hint dv-leg"><span class="est">Rouge</span> : nombre de prélèvements estimatif, tel que chiffré au devis. <span class="def">Bleu</span> : nombre définitif, après intervention. Cochez « Réalisée » au fil des interventions.</p>'+
    '</div>'+
    ta("dv-not","Notes",d.notes,3,"Conditions, pièces attendues, interlocuteur, motif de refus…")+
@@ -316,7 +318,7 @@ function dvRead(){if(!DV||!$("#dvForm"))return;const d=DV;
   const ct=$("#dv-ct");if(ct)d.contactId=ct.value;
   const typed=vOf("dv-k"),k=findCompte(typed);d._k=typed;
   if(k){if(k.id!==d.compteId){d.compteId=k.id;const p=principal(k.id);d.contactId=p?p.id:""}}else{d.compteId="";d.contactId=""}
-  d.numero=vOf("dv-num");d.objet=vOf("dv-obj");d.date=vOf("dv-date");const r=$("#dv-rep");if(r)d.dateRep=r.value;d.notes=vOf("dv-not");
+  d.numero=vOf("dv-num");d.objet=vOf("dv-obj");d.date=vOf("dv-date");const r=$("#dv-rep");if(r)d.dateRep=r.value;d.notes=vOf("dv-not");prDvRead(d);
   document.querySelectorAll("#dvForm .dv-l").forEach(el=>{const l=d.lignes[+el.dataset.li];if(!l)return;
     el.querySelectorAll("[data-lf]").forEach(i=>{l[i.dataset.lf]=i.type==="checkbox"?i.checked:String(i.value).trim()})})}
 function dvLineRefresh(le,l){const hp=lHasP(l),c=l.def?"def":"est",a=le.querySelector("[data-lt]"),p=le.querySelector("[data-lp]");
@@ -325,11 +327,12 @@ function dvSave(){dvRead();const d=DV;
   if(!d._k){toast("Indiquez le compte.");const f=$("#dv-k");if(f)f.focus({preventScroll:true});return null}
   d.lignes=d.lignes.filter(l=>l.presta||nb0(l.prix)||(l.pOn&&nb0(l.nb)));
   if(!d.lignes.length){dvDraw();toast("Ajoutez au moins une prestation.");return null}
+  const pe=prDvCheck(d);if(pe){toast(pe);const f=$("#dv-presc");if(f)f.focus({preventScroll:true});return null}
   if(d.numero){const o=S.devis.find(x=>x.id!==d.id&&nh(x.numero)===nh(d.numero));if(o){toast("Le devis n° "+d.numero+" est déjà suivi ("+((kOf(o.compteId)||{}).nom||"")+") : pas de doublon.");return null}}
   let k=findCompte(d._k),created=false;if(!k){k=ensureCompte(d._k,(d._imp&&d._imp.init)||{origine:"devis"});created=true}
   d.compteId=k.id;if(!d.date)d.date=todayISO();if(d._imp)dvImpContact(d,k);
   d.lignes.forEach(l=>{if(!l.presta)l.presta="Prestation";if(!l.pOn){l.nb="";l.pu="";l.def=false}if(!l.faite)l.faiteLe="";else if(!l.faiteLe)l.faiteLe=todayISO()});
-  const o=Object.assign({},d);delete o._k;delete o._imp;delete o._upd;put("devis",o);
+  const o=Object.assign({},d);delete o._k;delete o._imp;delete o._upd;delete o._prescTxt;put("devis",o);
   const wasNew=dvNew,s=dvSum(o);closeModal();commit();
   toast((wasNew?"Devis créé":"Devis enregistré")+" · "+k.nom+" · "+eur(s.tot)+" HT"+(s.estN?" (prélèvements estimatifs)":"")+(created?" · compte créé":""));
   return {k,o}}
