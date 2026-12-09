@@ -70,9 +70,9 @@ function crPrintItems(L,titre,sous){const R=s=>esc(s==null?"":s);
     return '<div class="cr"><h2>'+R(a.objet||ALBL[a.type]||"Échange")+'</h2><p class="m">'+R([a.date?dObj(a.date).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"",ALBL[a.type]||"",k?k.nom:"",g?"groupe "+g.nom:"",crWho(a),a.lieu].filter(Boolean).join(" · "))+'</p>'+
       sec("Contexte",c.contexte)+sec("Besoins exprimés",c.besoins)+sec(a.cr?"Points abordés":"Compte rendu",a.details)+sec("Décisions et engagements",c.decisions)+sec("Prochaines étapes",c.suites)+sec("Suite notée",a.suite)+'</div>'}).join("");
   const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>'+R(titre)+'</title><style>'+
-    'body{font:10pt/1.45 "IBM Plex Sans",Arial,sans-serif;color:#1E1B18;margin:12mm 13mm}h1{font-size:16pt;margin:0}p.s{color:#69625B;margin:1mm 0 5mm}'+
-    '.cr{border-top:1.5px solid #A35C2A;padding:3mm 0 4mm;break-inside:avoid-page}h2{font-size:12pt;margin:0}p.m{color:#69625B;margin:.5mm 0 2mm}h3{font-size:9pt;text-transform:uppercase;letter-spacing:.05em;color:#A35C2A;margin:2.5mm 0 .5mm}.pre{white-space:pre-wrap;margin:0}ul.aff{margin:0;padding-left:5mm}ul.aff li{margin:.6mm 0}'+
-    'footer{margin-top:6mm;font-size:8pt;color:#69625B;border-top:1px solid #E0DDD7;padding-top:2mm}</style></head><body><h1>'+R(titre)+'</h1><p class="s">'+R(sous)+'</p>'+body+
+    'body{font:10pt/1.45 "IBM Plex Sans",Arial,sans-serif;color:#0F172A;margin:12mm 13mm}h1{font-size:16pt;margin:0}p.s{color:#5B6B80;margin:1mm 0 5mm}'+
+    '.cr{border-top:1.5px solid #4338CA;padding:3mm 0 4mm;break-inside:avoid-page}h2{font-size:12pt;margin:0}p.m{color:#5B6B80;margin:.5mm 0 2mm}h3{font-size:9pt;text-transform:uppercase;letter-spacing:.05em;color:#4338CA;margin:2.5mm 0 .5mm}.pre{white-space:pre-wrap;margin:0}ul.aff{margin:0;padding-left:5mm}ul.aff li{margin:.6mm 0}'+
+    'footer{margin-top:6mm;font-size:8pt;color:#5B6B80;border-top:1px solid #E2E8F0;padding-top:2mm}</style></head><body><h1>'+R(titre)+'</h1><p class="s">'+R(sous)+'</p>'+body+
     '<footer>Édité le '+new Date().toLocaleDateString("fr-FR")+' · CSC</footer><script>setTimeout(()=>print(),300)<\/script></body></html>';
   const w=window.open("","_blank");if(!w){toast("Fenêtre bloquée : autorisez les fenêtres pour imprimer.");return}w.document.write(html);w.document.close()}
 

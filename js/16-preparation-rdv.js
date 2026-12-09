@@ -23,12 +23,12 @@ function prepRdv(kid,aid){const k=kOf(kid);if(!k){toast("Compte introuvable.");r
   b+=sec("Notes",(k.notes?'<p class="pre">'+R(k.notes)+'</p>':'')+notes.map(x=>'<p class="pre"><b>'+R(fdate(x.date))+'</b> · '+R(cut(x.details||x.objet,300))+'</p>').join(""));
   b+='<h2>Notes du RDV</h2><div class="lines">'+'<i></i>'.repeat(9)+'</div>';
   const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Préparation RDV · '+R(k.nom)+'</title><style>'+
-    'body{font:10pt/1.45 "IBM Plex Sans",Arial,sans-serif;color:#1E1B18;margin:12mm 13mm}h1{font-size:17pt;margin:0}p.s{color:#69625B;margin:1mm 0 4mm}'+
-    'h2{font-size:11.5pt;color:#A35C2A;border-bottom:1.5px solid #A35C2A;padding-bottom:1mm;margin:5mm 0 2mm;break-after:avoid}.rdv{background:#F5E7DB;border-radius:2mm;padding:2.5mm 4mm;margin-bottom:2mm}'+
-    '.cols{display:grid;grid-template-columns:1fr 1fr;gap:6mm}table{width:100%;border-collapse:collapse}table.kv th{text-align:left;color:#69625B;font-weight:500;width:32mm;vertical-align:top;padding:1mm 2mm 1mm 0}table.kv td{padding:1mm 0}'+
-    'table.t th{text-align:left;font-size:8.5pt;color:#69625B;border-bottom:1px solid #E0DDD7;padding:1mm 2mm}table.t td{border-bottom:1px solid #EFEEEB;padding:1.3mm 2mm;vertical-align:top}.r{text-align:right;white-space:nowrap}tr{break-inside:avoid}'+
-    'ul{margin:0;padding-left:5mm}li{margin:1mm 0}.ex{border-bottom:1px solid #EFEEEB;padding:1.5mm 0;break-inside:avoid}.ex div,li div{color:#3A342E;white-space:pre-wrap;font-size:9.3pt;margin-top:.6mm}.e{color:#69625B;margin:0}.pre{white-space:pre-wrap;margin:1mm 0}'+
-    '.lines i{display:block;border-bottom:1px solid #D8D2C8;height:8mm}footer{margin-top:6mm;font-size:8pt;color:#69625B;border-top:1px solid #E0DDD7;padding-top:2mm}</style></head><body>'+b+
+    'body{font:10pt/1.45 "IBM Plex Sans",Arial,sans-serif;color:#0F172A;margin:12mm 13mm}h1{font-size:17pt;margin:0}p.s{color:#5B6B80;margin:1mm 0 4mm}'+
+    'h2{font-size:11.5pt;color:#4338CA;border-bottom:1.5px solid #4338CA;padding-bottom:1mm;margin:5mm 0 2mm;break-after:avoid}.rdv{background:#EEF2FF;border-radius:2mm;padding:2.5mm 4mm;margin-bottom:2mm}'+
+    '.cols{display:grid;grid-template-columns:1fr 1fr;gap:6mm}table{width:100%;border-collapse:collapse}table.kv th{text-align:left;color:#5B6B80;font-weight:500;width:32mm;vertical-align:top;padding:1mm 2mm 1mm 0}table.kv td{padding:1mm 0}'+
+    'table.t th{text-align:left;font-size:8.5pt;color:#5B6B80;border-bottom:1px solid #E2E8F0;padding:1mm 2mm}table.t td{border-bottom:1px solid #F1F5F9;padding:1.3mm 2mm;vertical-align:top}.r{text-align:right;white-space:nowrap}tr{break-inside:avoid}'+
+    'ul{margin:0;padding-left:5mm}li{margin:1mm 0}.ex{border-bottom:1px solid #F1F5F9;padding:1.5mm 0;break-inside:avoid}.ex div,li div{color:#334155;white-space:pre-wrap;font-size:9.3pt;margin-top:.6mm}.e{color:#5B6B80;margin:0}.pre{white-space:pre-wrap;margin:1mm 0}'+
+    '.lines i{display:block;border-bottom:1px solid #CBD5E1;height:8mm}footer{margin-top:6mm;font-size:8pt;color:#5B6B80;border-top:1px solid #E2E8F0;padding-top:2mm}</style></head><body>'+b+
     '<footer>Fiche éditée le '+new Date().toLocaleDateString("fr-FR")+' · CSC</footer><script>setTimeout(()=>print(),300)<\/script></body></html>';
   const w=window.open("","_blank");if(!w){toast("Fenêtre bloquée : autorisez les fenêtres pour imprimer la fiche.");return}w.document.write(html);w.document.close()}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("button[data-prep]");if(!t)return;e.stopPropagation();prepRdv(t.dataset.prep,t.dataset.prepa||"")},true);

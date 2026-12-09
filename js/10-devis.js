@@ -453,7 +453,7 @@ function blDevisPrint(V){if(!V)return "";const K=V.K,k=d=>(kOf(d.compteId)||{}).
    tb("Envoyés",V.env.map(d=>{const s=dvSum(d);return tr(d.date,d,dtx(d),s.tot,cl(s))}))+tb("Acceptés",V.acc.map(d=>{const s=dvSum(d);return tr(d.dateRep,d,dtx(d),s.tot,cl(s))}))+
    tb("Refusés / sans suite",V.lost.map(d=>tr(d.dateRep,d,DVL[d.statut]+" · "+dtx(d),dvSum(d).tot,"")))+
    tb("Prestations réalisées",V.real.map(r=>tr(r.l.faiteLe,r.d,r.l.presta+(lHasP(r.l)?" · "+nb0(r.l.nb)+" prélèvements "+(r.l.def?"définitifs":"estimatifs"):""),lTot(r.l),lHasP(r.l)?(r.l.def?"def":"est"):"")))+
-   (K.est?'<p style="font-size:8.5pt;color:#69625B">Montants en rouge : prélèvements estimatifs · en bleu : prélèvements définitifs.</p>':'')}
+   (K.est?'<p style="font-size:8.5pt;color:#5B6B80">Montants en rouge : prélèvements estimatifs · en bleu : prélèvements définitifs.</p>':'')}
 
 
 /* ================= V3.10 · Import d'un devis Word (.docx) : remplit la ligne devis, sans doublon ================= */

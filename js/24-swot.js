@@ -166,19 +166,19 @@ function swCreate(){swNewRead();const n=SWN;if(!n)return;
   if(S.tab!=="swot")showTab("swot");else{renderSwot();window.scrollTo(0,0)}toast(f?"Analyse dupliquée":"Analyse créée")}
 
 /* ---------- Impression : un bloc réutilisé seul (Imprimer) ou en tête du PAC (impression du plan, onglet ouvert depuis Notion) ---------- */
-const SWP_CSS='.swp{font:9.8pt/1.42 "IBM Plex Sans",Arial,sans-serif;color:#1E1B18}.swp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
-  '.swp .swp-h h2{font:700 17pt/1.2 "IBM Plex Sans",Arial,sans-serif;margin:0;text-transform:none;letter-spacing:0}.swp .swp-h p{color:#69625B;margin:1mm 0 4mm}'+
-  '.swp .swp-mx{display:grid;grid-template-columns:6mm 1fr 1fr;gap:3mm}.swp .swp-ax{font-size:7.5pt;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#69625B;text-align:center}'+
+const SWP_CSS='.swp{font:9.8pt/1.42 "IBM Plex Sans",Arial,sans-serif;color:#0F172A}.swp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+  '.swp .swp-h h2{font:700 17pt/1.2 "IBM Plex Sans",Arial,sans-serif;margin:0;text-transform:none;letter-spacing:0}.swp .swp-h p{color:#5B6B80;margin:1mm 0 4mm}'+
+  '.swp .swp-mx{display:grid;grid-template-columns:6mm 1fr 1fr;gap:3mm}.swp .swp-ax{font-size:7.5pt;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#5B6B80;text-align:center}'+
   '.swp .swp-ax.v{writing-mode:vertical-rl;transform:rotate(180deg);align-self:center;justify-self:center}'+
-  '.swp .swp-q{border:1px solid #E0DDD7;border-top:2.5px solid var(--c);border-radius:2mm;padding:2.5mm 3.5mm;break-inside:avoid;min-height:36mm;background:#fff}'+
-  '.swp .swp-s{--c:#2E7A45;--b:#E2F0E6}.swp .swp-w{--c:#B0442D;--b:#F7E1DA}.swp .swp-o{--c:#2A66A8;--b:#E0EAF6}.swp .swp-t{--c:#9A6200;--b:#FBEED3}'+
-  '.swp .swp-q h3{font:700 11pt "IBM Plex Sans",Arial,sans-serif;margin:0 0 1.5mm;display:flex;align-items:center;gap:2mm;color:#1E1B18}'+
+  '.swp .swp-q{border:1px solid #E2E8F0;border-top:2.5px solid var(--c);border-radius:2mm;padding:2.5mm 3.5mm;break-inside:avoid;min-height:36mm;background:#fff}'+
+  '.swp .swp-s{--c:#047857;--b:#ECFDF5}.swp .swp-w{--c:#B91C1C;--b:#FEF2F2}.swp .swp-o{--c:#0369A1;--b:#F0F9FF}.swp .swp-t{--c:#B45309;--b:#FFFBEB}'+
+  '.swp .swp-q h3{font:700 11pt "IBM Plex Sans",Arial,sans-serif;margin:0 0 1.5mm;display:flex;align-items:center;gap:2mm;color:#0F172A}'+
   '.swp .swp-q h3 span{display:inline-grid;place-items:center;width:5.5mm;height:5.5mm;border-radius:1.2mm;background:var(--b);color:var(--c);font-size:9.5pt}'+
-  '.swp ul{margin:0;padding-left:4.5mm}.swp li{margin:.8mm 0}.swp li.i3{font-weight:600}.swp li.i1{color:#69625B}.swp .swp-e{color:#69625B;margin:0}'+
-  '.swp .swp-tt{font:700 11.5pt "IBM Plex Sans",Arial,sans-serif;color:#A35C2A;border-bottom:1.5px solid #A35C2A;padding-bottom:1mm;margin:5mm 0 2.5mm;break-after:avoid}'+
+  '.swp ul{margin:0;padding-left:4.5mm}.swp li{margin:.8mm 0}.swp li.i3{font-weight:600}.swp li.i1{color:#5B6B80}.swp .swp-e{color:#5B6B80;margin:0}'+
+  '.swp .swp-tt{font:700 11.5pt "IBM Plex Sans",Arial,sans-serif;color:#4338CA;border-bottom:1.5px solid #4338CA;padding-bottom:1mm;margin:5mm 0 2.5mm;break-after:avoid}'+
   '.swp .swp-xs{display:grid;grid-template-columns:1fr 1fr;gap:3mm 6mm}.swp .swp-x{break-inside:avoid}.swp .swp-x h4{font:700 10pt "IBM Plex Sans",Arial,sans-serif;margin:0 0 1mm}'+
-  '.swp .swp-x h4 small{font-weight:500;color:#69625B}.swp .swp-pac{font-size:7pt;font-weight:600;color:#2E7A45;border:1px solid #2E7A45;border-radius:1mm;padding:0 1mm}'+
-  '.swp .swp-pre{white-space:pre-wrap;margin:0}.swp .swp-lg{margin:3mm 0 0;font-size:8pt;color:#69625B}';
+  '.swp .swp-x h4 small{font-weight:500;color:#5B6B80}.swp .swp-pac{font-size:7pt;font-weight:600;color:#047857;border:1px solid #047857;border-radius:1mm;padding:0 1mm}'+
+  '.swp .swp-pre{white-space:pre-wrap;margin:0}.swp .swp-lg{margin:3mm 0 0;font-size:8pt;color:#5B6B80}';
 (()=>{if(!document.getElementById("swpCss")){const st=document.createElement("style");st.id="swpCss";st.textContent=SWP_CSS;document.head.appendChild(st)}})();
 /* Données à imprimer, autonomes (l'onglet d'impression ouvert depuis Notion n'a pas les données du registre) */
 function swPrintData(a){return {t:swTitle(a),sc:swScope(a),per:a.periode&&!swTitle(a).includes(a.periode)?a.periode:"",
@@ -194,7 +194,7 @@ function swBlockHTML(d){const R=s=>esc(s==null?"":s),I=d.items||[],A=d.axes||[];
   return b}
 function swPrint(a){
   const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>SWOT · '+esc(swTitle(a))+'</title><style>@page{margin:11mm 12mm}body{margin:0}'+SWP_CSS+
-    'footer{margin-top:6mm;font:8pt Arial,sans-serif;color:#69625B;border-top:1px solid #E0DDD7;padding-top:2mm}</style></head><body><div class="swp">'+swBlockHTML(swPrintData(a))+'</div>'+
+    'footer{margin-top:6mm;font:8pt Arial,sans-serif;color:#5B6B80;border-top:1px solid #E2E8F0;padding-top:2mm}</style></head><body><div class="swp">'+swBlockHTML(swPrintData(a))+'</div>'+
     '<footer>Analyse éditée le '+new Date().toLocaleDateString("fr-FR")+' · CSC</footer><script>setTimeout(()=>print(),300)<\/script></body></html>';
   const w=window.open("","_blank");if(!w){toast("Fenêtre bloquée : autorisez les fenêtres pour imprimer l'analyse.");return}w.document.write(html);w.document.close()}
 
