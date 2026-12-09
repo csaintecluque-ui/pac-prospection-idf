@@ -39,6 +39,8 @@ async function mbBase(){if(MBB)return MBB;try{MBB=(await appGet("iphone-base"))|
 function mbPending(){const B=MBB||{},out=[];
   MB_COLL.forEach(([c])=>{const b=B[c]||{};S[c].forEach(x=>{if(!(x.id in b)||mbM(x)>(b[x.id]||""))out.push({c,x})})});return out}
 const mbSig=P=>P.map(p=>p.c+":"+p.x.id+":"+mbM(p.x));
+/* Pas encore envoyé : le badge ne compte que ceux-là ; les envoyés attendent la prochaine copie du PC */
+const mbUnsent=P=>{const s=new Set(MB.envoyeSig||[]);return P.filter(p=>!s.has(p.c+":"+p.x.id+":"+mbM(p.x)))};
 const mbIsCR=a=>a.statut==="fait"&&!!String(a.details||"").trim()&&a.origine!=="mailing";
 function mbCount(P){const n={cr:0,act:0,ct:0,k:0};P.forEach(p=>{if(p.c==="actions")mbIsCR(p.x)?n.cr++:n.act++;else if(p.c==="contacts")n.ct++;else n.k++});return n}
 const mbCountTxt=n=>[n.cr&&pl(n.cr,"compte rendu","comptes rendus"),n.act&&pl(n.act,"action"),n.ct&&pl(n.ct,"contact"),n.k&&pl(n.k,"compte")].filter(Boolean).join(", ");
@@ -46,7 +48,8 @@ const mbCountTxt=n=>[n.cr&&pl(n.cr,"compte rendu","comptes rendus"),n.act&&pl(n.
 /* ================= iPhone : récupérer la copie du PC (fusion : rien de ce qui reste à envoyer n'est perdu) ================= */
 async function mbImportCopy(j){
   if(!j||j.type!=="copie-iphone"||!j.data||j.data.schema!==SCHEMA){toast("Ce fichier n'est pas la copie de Registre pour l'iPhone ("+MB_COPY+").");return null}
-  await mbBase();const d=j.data,pend=mbPending(),B={},st={gardes:0};
+  await mbBase();const d=j.data,F=j.fusions||{},pend=mbPending().filter(p=>!F[p.x.id]),B={},st={gardes:0};
+  pend.forEach(p=>{["compteId","contactId"].forEach(f=>{if(p.x[f]&&F[p.x[f]])p.x[f]=F[p.x[f]]})});
   MB_COLL.forEach(([c,nf])=>{B[c]={};const L=(d[c]||[]).map(nf),ix=new Map(L.map((x,i)=>[x.id,i]));L.forEach(x=>{B[c][x.id]=mbM(x)});
     pend.filter(p=>p.c===c).forEach(p=>{const i=ix.get(p.x.id);if(i==null){L.push(p.x);st.gardes++}else if(mbM(p.x)>mbM(L[i])){L[i]=p.x;st.gardes++}});
     S[c]=L});
@@ -82,7 +85,7 @@ async function mbDir(ask){if(!MBD){try{MBD=(await appGet("iphone-dir"))||null}ca
 async function mbPickDir(){try{const h=await window.showDirectoryPicker({id:"registre-iphone",mode:"readwrite",startIn:"documents"});
     MBD=h;await appPut("iphone-dir",h);MB.dirNom=h.name;mbSave();await mbWriteCopy(false);await mbIntegrate(false);mbPcBadge();mbPcDraw()}
   catch(e){if(e&&e.name!=="AbortError")toast("Dossier inaccessible : choisissez un dossier de votre OneDrive.")}}
-function mbCopyText(){return JSON.stringify({app:"Registre",type:"copie-iphone",version:1,exportLe:now(),data:mbCopyData()})}
+function mbCopyText(){return JSON.stringify({app:"Registre",type:"copie-iphone",version:1,exportLe:now(),fusions:MB.fus||{},data:mbCopyData()})}
 async function mbSaveCopyAs(){const txt=mbCopyText();
   if(window.showSaveFilePicker&&!IN_FRAME){try{const h=await window.showSaveFilePicker({id:"registre-iphone",suggestedName:MB_COPY,types:[{description:"Copie de Registre",accept:{"application/json":[".json"]}}]});
       const w=await h.createWritable();await w.write(txt);await w.close()}catch(e){if(e&&e.name!=="AbortError")toast("Enregistrement impossible.");return}}
@@ -105,6 +108,7 @@ function mbMergeEnvoi(j){if(!j||j.type!=="envoi-iphone"||j.schema!==SCHEMA)retur
     const same=findContact(c.compteId,c);if(same){map[c.id]=same.id;["fonction","tel","mail"].forEach(f=>{if(!same[f]&&c[f])same[f]=c[f]});same.majLe=now();r.fusions++;return}
     S.contacts.push(c);r.ajouts++;r.ct++});
   (j.actions||[]).map(anorm).forEach(a=>{a.compteId=rk(a.compteId);a.contactId=rk(a.contactId);const w=lww("actions",a);if(w){if(w===2&&mbIsCR(a))r.cr++;return}S.actions.push(a);r.ajouts++;mbIsCR(a)?r.cr++:r.act++});
+  if(Object.keys(map).length){const F=Object.assign(MB.fus||{},map),K=Object.keys(F);K.slice(0,Math.max(0,K.length-400)).forEach(k=>delete F[k]);MB.fus=F}
   bump();repairLinks();return r}
 async function mbIntegrate(ask){const L=await mbScan(ask);if(!L.length)return null;const T={f:0,ajouts:0,majs:0,pc:0,fusions:0,cr:0,act:0,ct:0,k:0};
   for(const {n,h} of L){try{const j=JSON.parse(await (await h.getFile()).text()),r=mbMergeEnvoi(j);if(!r)continue;
@@ -155,9 +159,9 @@ function mbEnsure(){let m=$("#mob");if(m)return m;
   document.body.insertAdjacentHTML("afterbegin",'<div id="mob"><header class="mb-h" id="mbH"></header><div class="mb-c" id="mbC"></div><nav class="mb-t" id="mbT" aria-label="Navigation"></nav></div>');return $("#mob")}
 function mbDraw(){const on=mbOn();document.body.classList.toggle("mob",on);const pcb=$("#mbBackMob");if(pcb)pcb.hidden=!(MB.force==="pc"&&mbSmall());
   if(!on){const m=$("#mob");if(m)m.hidden=true;return}
-  const m=mbEnsure();m.hidden=false;const P=mbPending(),np=P.length;
-  const TT=[["jour","Aujourd'hui",MI_JOUR],["comptes","Comptes",MI_K],["cr","CR",I_CR],["plus","Nouveau",I_PLUS],["sync","Échanges",MI_SYNC]];
-  const ti={jour:"Aujourd'hui",comptes:MBV.k?"Compte":"Comptes",cr:"Compte rendu",plus:"Nouveau",sync:"Échanges"}[MBV.tab];
+  const m=mbEnsure();m.hidden=false;const P=mbPending(),np=mbUnsent(P).length;
+  const TT=[["jour","Agenda",MI_JOUR],["comptes","Comptes",MI_K],["cr","CR",I_CR],["plus","Nouveau",I_PLUS],["sync","Échanges",MI_SYNC]];
+  const ti={jour:"Agenda",comptes:MBV.k?"Compte":"Comptes",cr:"Compte rendu",plus:"Nouveau",sync:"Échanges"}[MBV.tab];
   const lg=document.querySelector(".brand svg");
   $("#mbH").innerHTML=(lg?lg.outerHTML.replace("<svg ",'<svg class="lg" '):'')+'<h1>'+esc(ti)+'</h1>'+
     '<button class="mb-pend'+(np?' on':'')+'" type="button" data-mbtab="sync" title="Échanges avec le PC">'+MI_SYNC+(np?'<span class="num">'+np+'</span>':'')+'</button>';
@@ -170,20 +174,61 @@ function mbGo(tab,k){MBV.tab=tab;if(k!==undefined)MBV.k=k;mbDraw();window.scroll
 function mbIt(a,o){o=o||{};const k=o.noK?null:kOf(a.compteId),late=a.date<todayISO(),showD=a.date!==todayISO()&&!o.noD;
   return '<button type="button" class="mb-it" data-mba="'+esc(a.id)+'"><span class="mb-ico t-'+esc(a.type)+'">'+(I_EV[a.type]||I_EV.autre||"")+'</span><span class="grow"><b>'+esc(a.objet||ALBL[a.type]||"Action")+'</b>'+
     '<small>'+(k?esc(k.nom):esc(o.noK&&a.details?String(a.details).trim().slice(0,90):''))+'</small></span><span class="mb-when num'+(late?' late':'')+'">'+(showD?esc(fday(a.date))+(a.heure?'<br>':''):'')+esc(mbHM(a.heure))+'</span></button>'}
-function mbJour(){const t=todayISO(),A=S.actions.filter(a=>isOpen(a)&&a.date&&a.origine!=="mailing").sort((a,b)=>a.date.localeCompare(b.date)||(a.heure||"99").localeCompare(b.heure||"99"));
-  const late=A.filter(a=>a.date<t),now_=A.filter(a=>a.date===t),next=A.filter(a=>a.date>t&&a.date<=addD(t,7));
-  const R=S.devis.filter(d=>{const due=dvRelDue(d);return due&&due<=t}).slice(0,15);
-  const card=(h,body,cls)=>'<section class="mb-card'+(cls?' '+cls:'')+'"><h3>'+h+'</h3>'+body+'</section>';
-  let days="";const by=new Map();next.forEach(a=>{if(!by.has(a.date))by.set(a.date,[]);by.get(a.date).push(a)});
-  by.forEach((L,d)=>{days+='<div class="mb-day">'+esc(fday(d))+'</div>'+L.map(a=>mbIt(a,{noD:true})).join("")});
+/* --- Agenda : calendrier (semaine ou mois), journée choisie en dessous --- */
+const mbWk0=d=>addD(d,-((dObj(d).getDay()+6)%7));
+const mbMAdd=(iso,n)=>{const [y,m]=iso.split("-").map(Number),d=new Date(y,m-1+n,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01"};
+const mbCap=x=>x?x.charAt(0).toUpperCase()+x.slice(1):x;
+const mbLong=d=>mbCap(dObj(d).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}));
+function mbCal(){if(!MBV.cal)MBV.cal={view:MB.calView==="semaine"?"semaine":"mois",sel:todayISO(),ref:todayISO()};return MBV.cal}
+function mbDays(){const c=mbCal();if(c.view==="semaine"){const a=mbWk0(c.ref);return Array.from({length:7},(_,i)=>addD(a,i))}
+  const m1=c.ref.slice(0,8)+"01",last=addD(mbMAdd(m1,1),-1),L=[];let d=mbWk0(m1);while(d<=last||L.length%7){L.push(d);d=addD(d,1)}return L}
+function mbDayMap(from,to){const m=new Map(),g=d=>{if(!m.has(d))m.set(d,{a:[],r:[],d:[]});return m.get(d)};
+  S.actions.forEach(a=>{if(a.date&&a.date>=from&&a.date<=to&&a.statut!=="annule"&&a.origine!=="mailing")g(a.date).a.push(a)});
+  S.reunions.forEach(r=>{if(r.date&&r.date>=from&&r.date<=to&&r.statut!=="annule")g(r.date).r.push(r)});
+  S.devis.forEach(d=>{const due=dvRelDue(d);if(due&&due>=from&&due<=to)g(due).d.push(d)});return m}
+const mbDotK=a=>a.statut==="fait"?"done":isRdv(a.type)||a.type==="evenement"?"rdv":a.type==="appel"?"appel":"rappel";
+function mbJour(){const c=mbCal(),t=todayISO(),D=mbDays(),M=mbDayMap(D[0]<c.sel?D[0]:c.sel,D[D.length-1]>c.sel?D[D.length-1]:c.sel),mo=c.ref.slice(0,7);
+  const late=S.actions.filter(a=>isOpen(a)&&a.date&&a.date<t&&a.origine!=="mailing").length,rel=S.devis.filter(d=>{const due=dvRelDue(d);return due&&due<=t}).length;
+  const [y,m]=c.ref.split("-").map(Number);
+  const MC=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+  const lbl=c.view==="mois"?mbCap(MOIS[m-1])+(y!==+t.slice(0,4)?" "+y:""):(()=>{const a=D[0],b=D[6],ma=MC[+a.slice(5,7)-1],mb=MC[+b.slice(5,7)-1];return +a.slice(8)+(ma!==mb?" "+ma:"")+" – "+(+b.slice(8))+" "+mb})();
+  const cell=d=>{const x=M.get(d)||{a:[],r:[],d:[]},dots=x.a.map(mbDotK).concat(x.r.map(()=>"reu"),x.d.map(()=>"rel")).slice(0,4);
+    return '<button type="button" class="mb-dc'+(c.view==="mois"&&d.slice(0,7)!==mo?' out':'')+(d===t?' today':'')+(d===c.sel?' sel':'')+'" data-mbday="'+d+'"><span>'+(+d.slice(8))+'</span><i>'+dots.map(k=>'<b class="'+k+'"></b>').join("")+'</i></button>'};
+  const x=M.get(c.sel)||{a:[],r:[],d:[]};
+  const A=x.a.slice().sort((p,q)=>(p.heure||"").localeCompare(q.heure||"")||(p.statut==="fait")-(q.statut==="fait"));
+  const R=x.r.slice().sort((p,q)=>(p.heure||"").localeCompare(q.heure||""));
+  const row=a=>{const k=kOf(a.compteId),done=a.statut==="fait",end=a.heure&&/^\d{1,2}:\d{2}$/.test(a.heure)?(()=>{const [h,mi]=a.heure.split(":").map(Number),e=h*60+mi+(OL_DUR[a.type]||30);return String(Math.floor(e/60)%24).padStart(2,"0")+"h"+String(e%60).padStart(2,"0")})():"";
+    return '<button type="button" class="mb-ev k-'+mbDotK(a)+(done?' done':'')+(!done&&a.date<t?' late':'')+'" '+(done?'data-mbread':'data-mba')+'="'+esc(a.id)+'"><span class="mb-tm">'+(a.heure?esc(mbHM(a.heure))+(end&&isRdv(a.type)?'<small>'+end+'</small>':''):'<small>Journée</small>')+'</span>'+
+      '<span class="grow"><b>'+(done?MI_CHK:'')+esc(a.objet||ALBL[a.type]||"Action")+'</b><small>'+esc([ALBL[a.type],k?k.nom:""].filter(Boolean).join(" · "))+'</small></span></button>'};
+  const rrow=r=>'<button type="button" class="mb-ev k-reu'+(r.statut==="fait"?' done':'')+'" data-mbrs="'+esc(r.id)+'"><span class="mb-tm">'+(r.heure?esc(mbHM(r.heure)):'<small>Journée</small>')+'</span><span class="grow"><b>'+esc(rsTitle(r))+'</b><small>'+esc(["Réunion",r.agence].filter(Boolean).join(" · "))+'</small></span></button>';
+  const drow=d=>{const k=kOf(d.compteId),ct=ctById(d.contactId)||(k?principal(k.id):null);
+    return '<div class="mb-ev k-rel"><span class="mb-tm"><small>Relance</small></span><span class="grow"><b>'+esc(k?k.nom:"Devis")+'</b><small>'+esc((d.numero?"Devis n° "+d.numero+" · ":"")+eur(dvSum(d).tot)+" HT")+'</small></span>'+
+      (ct&&mbTel(ct.tel)?'<a class="mb-ic" href="tel:'+esc(mbTel(ct.tel))+'" title="Appeler '+esc(ct.nom)+'">'+I_TEL+'</a>':'')+(ct&&ct.mail?'<a class="mb-ic" href="mailto:'+esc(ct.mail)+'" title="Écrire à '+esc(ct.nom)+'">'+I_MAIL+'</a>':'')+'</div>'};
+  const n=A.length+R.length+x.d.length;
   return (!MB.recueLe&&!S.comptes.filter(k=>!/sans compte/i.test(k.nom)).length?'<section class="mb-card mb-hello"><h3>Bienvenue</h3><p>Commence par récupérer la copie de Registre déposée par le PC dans ton OneDrive.</p><button class="btn primary" type="button" data-mbtab="sync">Récupérer la copie du PC</button></section>':'')+
-    '<p class="mb-date">'+esc(fday(t))+'</p>'+
-    (late.length?card("En retard · "+late.length,late.slice(0,20).map(a=>mbIt(a)).join(""),"late"):'')+
-    card("Aujourd'hui",now_.length?now_.map(a=>mbIt(a)).join(""):'<p class="mb-empty">Rien de prévu aujourd\'hui.</p>')+
-    (days?card("7 prochains jours",days):'')+
-    (R.length?card("Devis à relancer · "+R.length,R.map(d=>{const k=kOf(d.compteId),ct=ctById(d.contactId)||(k?principal(k.id):null);
-      return '<div class="mb-it ro"><span class="mb-ico">'+I_MAIL+'</span><span class="grow"><b>'+esc(k?k.nom:"Devis")+'</b><small>'+esc((d.numero?"n° "+d.numero+" · ":"")+eur(dvSum(d).tot)+" HT")+'</small></span>'+
-        (ct&&mbTel(ct.tel)?'<a class="mb-ic" href="tel:'+esc(mbTel(ct.tel))+'" title="Appeler '+esc(ct.nom)+'">'+I_TEL+'</a>':'')+(ct&&ct.mail?'<a class="mb-ic" href="mailto:'+esc(ct.mail)+'" title="Écrire à '+esc(ct.nom)+'">'+I_MAIL+'</a>':'')+'</div>'}).join("")+'<p class="mb-note">La relance se note sur le PC.</p>'):'')}
+    '<section class="mb-card mb-cal"><div class="mb-calh"><button type="button" class="mb-nav" data-mbcal="prev" aria-label="Précédent">'+MI_BACK+'</button><b>'+esc(lbl)+'</b><button type="button" class="mb-nav nx" data-mbcal="next" aria-label="Suivant">'+MI_BACK+'</button><span class="grow"></span>'+
+      (c.sel!==t||!D.includes(t)?'<button type="button" class="mb-today" data-mbcal="today">Auj.</button>':'')+
+      '<div class="mb-seg sm"><button type="button" data-mbcal="semaine" aria-pressed="'+(c.view==="semaine")+'">Sem.</button><button type="button" data-mbcal="mois" aria-pressed="'+(c.view==="mois")+'">Mois</button></div></div>'+
+      '<div class="mb-g7 hd">'+["L","M","M","J","V","S","D"].map(w=>'<span>'+w+'</span>').join("")+'</div><div class="mb-g7" id="mbCalG">'+D.map(cell).join("")+'</div></section>'+
+    (late||rel?'<div class="mb-chips">'+(late?'<button type="button" class="mb-chip bad" data-mblist="late">En retard · '+late+'</button>':'')+(rel?'<button type="button" class="mb-chip" data-mblist="rel">Devis à relancer · '+rel+'</button>':'')+'</div>':'')+
+    '<section class="mb-card mb-dayl"><div class="mb-row"><h3 class="mb-dayt">'+esc(mbLong(c.sel))+(c.sel===t?' · aujourd\'hui':'')+'</h3><button class="btn" type="button" data-mbnew="visite" data-date="'+esc(c.sel)+'">'+I_PLUS+'Ajouter</button></div>'+
+      (n?A.filter(a=>!a.heure).map(row).join("")+R.filter(r=>!r.heure).map(rrow).join("")+x.d.map(drow).join("")+
+          A.filter(a=>a.heure).concat(R.filter(r=>r.heure)).sort((p,q)=>(p.heure||"").localeCompare(q.heure||"")).map(o=>S.reunions.includes(o)?rrow(o):row(o)).join(""):
+        '<p class="mb-empty">Rien ce jour-là.</p>')+'</section>'}
+function mbList(kind){const t=todayISO();
+  if(kind==="late"){const L=S.actions.filter(a=>isOpen(a)&&a.date&&a.date<t&&a.origine!=="mailing").sort((a,b)=>b.date.localeCompare(a.date));
+    showModal(mHead("Agenda","En retard · "+L.length)+'<div class="db mb-list">'+L.map(a=>mbIt(a)).join("")+'</div><div class="df"><span class="grow"></span><button class="btn" type="button" data-act="mclose">Fermer</button></div>',"mblist");return}
+  const R=S.devis.filter(d=>{const due=dvRelDue(d);return due&&due<=t}).sort((a,b)=>dvRelDue(a).localeCompare(dvRelDue(b)));
+  showModal(mHead("Devis","À relancer · "+R.length)+'<div class="db mb-list">'+R.map(d=>{const k=kOf(d.compteId),ct=ctById(d.contactId)||(k?principal(k.id):null);
+      return '<div class="mb-it ro"><span class="grow"><b>'+esc(k?k.nom:"Devis")+'</b><small>'+esc((d.numero?"n° "+d.numero+" · ":"")+eur(dvSum(d).tot)+" HT · depuis le "+fday(dvRelDue(d)))+'</small></span>'+
+        (ct&&mbTel(ct.tel)?'<a class="mb-ic" href="tel:'+esc(mbTel(ct.tel))+'" title="Appeler '+esc(ct.nom)+'">'+I_TEL+'</a>':'')+(ct&&ct.mail?'<a class="mb-ic" href="mailto:'+esc(ct.mail)+'" title="Écrire à '+esc(ct.nom)+'">'+I_MAIL+'</a>':'')+'</div>'}).join("")+
+    '<p class="mb-note">La relance se note sur le PC.</p></div><div class="df"><span class="grow"></span><button class="btn" type="button" data-act="mclose">Fermer</button></div>',"mblist")}
+function mbCalNav(k){const c=mbCal(),t=todayISO();
+  if(k==="today"){c.sel=c.ref=t}
+  else if(k==="semaine"||k==="mois"){c.view=k;MB.calView=k;mbSave();c.ref=c.sel}
+  else{const n=k==="prev"?-1:1;if(c.view==="semaine"){c.ref=addD(c.ref,7*n);c.sel=addD(c.sel,7*n)}
+    else{c.ref=mbMAdd(c.ref.slice(0,8)+"01",n);c.sel=c.ref.slice(0,7)===t.slice(0,7)?t:c.ref}}
+  mbDraw()}
 function mbSheet(id){const a=S.actions.find(x=>x.id===id);if(!a)return;const k=kOf(a.compteId),ct=ctById(a.contactId)||(k?principal(k.id):null);
   showModal(mHead(ALBL[a.type]||"Action",esc(a.objet||ALBL[a.type]||"Action"))+'<div class="db mb-sheet">'+
     '<p class="sub">'+esc(fday(a.date))+(a.heure?' · '+esc(mbHM(a.heure)):'')+(k?' · '+esc(k.nom):'')+'</p>'+
@@ -296,22 +341,23 @@ function mbPickCompte(then){showModal(mHead("Contact","Pour quel compte ?")+'<di
   draw();$("#mbPk").addEventListener("input",draw);setTimeout(()=>{const e=$("#mbPk");if(e)e.focus()},60)}
 
 /* --- Échanges --- */
-function mbSync(P){const n=mbCount(P),sent=new Set(MB.envoyeSig||[]),dejà=P.filter(p=>sent.has(p.c+":"+p.x.id+":"+mbM(p.x))).length,th=thGet();
+function mbSync(P){const U=mbUnsent(P),wait=P.length-U.length,th=thGet();
   const nm=p=>p.c==="actions"?(mbIsCR(p.x)?"CR · ":"")+(p.x.objet||ALBL[p.x.type]||"Action")+(kOf(p.x.compteId)?" · "+kOf(p.x.compteId).nom:""):p.c==="contacts"?"Contact · "+(p.x.nom||p.x.mail):"Compte · "+p.x.nom;
-  return '<section class="mb-card"><h3>Copie du PC</h3><p>'+(MB.recueLe?'Copie du <b>'+esc(mbWhen(MB.copieLe))+'</b>, chargée le '+esc(mbWhen(MB.recueLe))+'.':'Aucune copie chargée pour l\'instant.')+'</p>'+
-      '<label class="btn primary mb-file">'+MI_SYNC+'Récupérer la copie du PC<input type="file" accept=".json,application/json" data-mbcopy="1" hidden></label>'+
-      '<p class="mb-note">OneDrive › ton dossier d\'échange › '+MB_COPY+'. Ce que tu n\'as pas encore envoyé est gardé.</p></section>'+
-    '<section class="mb-card"><h3>À envoyer au PC'+(P.length?' · '+P.length:'')+'</h3>'+(P.length?'<p>'+esc(mbCountTxt(n))+(dejà?' · <span class="sub">'+dejà+' déjà envoyé'+(dejà>1?'s':'')+', en attente de la prochaine copie</span>':'')+'</p>'+
-        '<ul class="mb-pl">'+P.slice(0,12).map(p=>'<li>'+esc(nm(p))+'</li>').join("")+(P.length>12?'<li>+ '+(P.length-12)+' autres</li>':'')+'</ul>'+
+  return '<section class="mb-card"><h3>À envoyer au PC'+(U.length?' · '+U.length:'')+'</h3>'+(U.length?'<p>'+esc(mbCountTxt(mbCount(U)))+'</p>'+
+        '<ul class="mb-pl">'+U.slice(0,12).map(p=>'<li>'+esc(nm(p))+'</li>').join("")+(U.length>12?'<li>+ '+(U.length-12)+' autres</li>':'')+'</ul>'+
         '<button class="btn primary mb-save" type="button" data-mbsend="1">'+MI_SYNC+'Envoyer au PC</button>'+
-        '<p class="mb-note">Dans la feuille de partage : <b>Enregistrer dans Fichiers</b> › OneDrive › ton dossier d\'échange. Le PC l\'intègre tout seul à l\'ouverture de Registre.</p>':
-      '<p class="mb-empty">Rien à envoyer'+(MB.envoyeLe?' · dernier envoi le '+esc(mbWhen(MB.envoyeLe)):'')+'.</p>')+'</section>'+
+        '<p class="mb-note">Dans la feuille de partage : <b>Enregistrer dans Fichiers</b> › OneDrive › ton dossier d\'échange.</p>':
+      '<p class="mb-empty">Rien de nouveau à envoyer'+(MB.envoyeLe?' · dernier envoi le '+esc(mbWhen(MB.envoyeLe)):'')+'.</p>')+
+      (wait?'<p class="mb-note">'+pl(wait,"élément envoyé","éléments envoyés")+', en attente du PC : ouvre Registre sur le PC, puis récupère ici la nouvelle copie. <button class="lk" type="button" data-mbsend="1">Renvoyer</button></p>':'')+'</section>'+
+    '<section class="mb-card"><h3>Copie du PC</h3><p>'+(MB.recueLe?'Copie du <b>'+esc(mbWhen(MB.copieLe))+'</b>, chargée le '+esc(mbWhen(MB.recueLe))+'.':'Aucune copie chargée pour l\'instant.')+'</p>'+
+      '<label class="btn primary mb-file">'+MI_SYNC+'Récupérer la copie du PC<input type="file" accept=".json,application/json" data-mbcopy="1" hidden></label>'+
+      '<p class="mb-note">OneDrive › ton dossier d\'échange › '+MB_COPY+'. Ce que le PC n\'a pas encore reçu est gardé.</p></section>'+
     (!mbStandalone()?'<section class="mb-card"><h3>Installer</h3><p>Pour l\'ouvrir comme une appli : bouton <b>Partager</b> de Safari › <b>Sur l\'écran d\'accueil</b>. Ouvre-le ensuite depuis l\'icône et récupère la copie du PC : ses données sont séparées de Safari.</p></section>':'')+
     '<section class="mb-card"><h3>Affichage</h3><div class="mb-seg">'+TH.map(([v,l])=>'<button type="button" data-mbth="'+v+'" aria-pressed="'+(th===v)+'">'+l+'</button>').join("")+'</div>'+
       '<button class="btn ghost mb-more" type="button" data-mbforce="pc">Version complète</button><p class="mb-note">'+esc(VERSION)+' · CSC</p></section>'}
 
 /* ================= Branchements ================= */
-document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-mbtab],[data-mba],[data-mbk],[data-mbfait],[data-mbedit],[data-mbcrfor],[data-mbcrk],[data-mbnew],[data-mbct],[data-mbctedit],[data-mbkedit],[data-mbknew],[data-mbread],[data-mbset],[data-mbpaste],[data-mbcrsave],[data-mbcrnew],[data-mbkcreate],[data-mbsend],[data-mbmore],[data-mbth],[data-mbforce],[data-mbpk],[data-mbpc],[data-mbgo]");
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-mbday],[data-mbcal],[data-mblist],[data-mbrs],[data-mbtab],[data-mba],[data-mbk],[data-mbfait],[data-mbedit],[data-mbcrfor],[data-mbcrk],[data-mbnew],[data-mbct],[data-mbctedit],[data-mbkedit],[data-mbknew],[data-mbread],[data-mbset],[data-mbpaste],[data-mbcrsave],[data-mbcrnew],[data-mbkcreate],[data-mbsend],[data-mbmore],[data-mbth],[data-mbforce],[data-mbpk],[data-mbpc],[data-mbgo]");
   if(!t)return;const d=t.dataset;
   if(d.mbpc!=null){if(d.mbpc==="open"){mbPcOpen();return}if(d.mbpc==="dir"){mbPickDir();return}
     if(d.mbpc==="allow"){const x=await mbDir(true);mbPcBadge();if(x){await mbIntegrate(false);await mbWriteCopy(false)}mbPcDraw();return}
@@ -323,13 +369,17 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   if(!mbOn())return;
   if(d.mbtab!=null){if(MODAL)closeModal();mbGo(d.mbtab);return}
   if(d.mba!=null){mbSheet(d.mba);return}
+  if(d.mbday!=null){const c=mbCal();c.sel=d.mbday;if(c.view==="mois"&&d.mbday.slice(0,7)!==c.ref.slice(0,7))c.ref=d.mbday;mbDraw();return}
+  if(d.mbcal!=null){mbCalNav(d.mbcal);return}
+  if(d.mblist!=null){mbList(d.mblist);return}
+  if(d.mbrs!=null){rsOpen({id:d.mbrs});return}
   if(d.mbk!=null){if(MODAL)closeModal();mbGo("comptes",d.mbk);return}
   if(d.mbread!=null){mbRead(d.mbread);return}
   if(d.mbfait!=null){const a=S.actions.find(x=>x.id===d.mbfait);if(a){const o=clone(a);o.statut="fait";o.faitLe=todayISO();put("actions",o);closeModal();commit();toast("Fait · "+(o.objet||ALBL[o.type]))}return}
   if(d.mbedit!=null){closeModal();openAction({id:d.mbedit});return}
   if(d.mbcrfor!=null){const a=S.actions.find(x=>x.id===d.mbcrfor);closeModal();if(!a)return;const c=mbCr();c.done=null;Object.assign(c,{kid:a.compteId,aid:a.id,ctid:a.contactId||c.ctid});mbCrKeep();mbGo("cr");return}
   if(d.mbcrk!=null){const c=mbCr();c.done=null;if(c.kid!==d.mbcrk){c.kid=d.mbcrk;c.aid="";c.ctid=""}mbAuto(c);mbCrKeep();mbGo("cr");return}
-  if(d.mbnew!=null){openAction({type:d.mbnew,compteId:d.k||""});return}
+  if(d.mbnew!=null){if(MODAL)closeModal();openAction({type:d.mbnew,compteId:d.k||"",date:d.date||undefined});return}
   if(d.mbct!=null){if(d.mbct){if(MODAL)closeModal();openContact({compteId:d.mbct})}else mbPickCompte(id=>openContact({compteId:id}));return}
   if(d.mbpk!=null){const f=MBV._pick;closeModal();if(f)f(d.mbpk);return}
   if(d.mbctedit!=null){openContact({id:d.mbctedit});return}
@@ -347,7 +397,9 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
     if(f==="kid"){c.aid="";c.ctid="";mbAuto(c)}
     if(f==="aid"&&c.aid){const a=S.actions.find(x=>x.id===c.aid);if(a&&a.contactId&&!c.ctid)c.ctid=a.contactId}
     mbCrKeep();mbDraw();return}});
-let MB_IT=0;
+let MB_IT=0,MB_TX=null;
+document.addEventListener("touchstart",e=>{const g=e.target.closest&&e.target.closest("#mbCalG");MB_TX=g&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+document.addEventListener("touchend",e=>{if(!MB_TX)return;const t=e.changedTouches[0],dx=t.clientX-MB_TX.x,dy=t.clientY-MB_TX.y;MB_TX=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)mbCalNav(dx<0?"next":"prev")},{passive:true});
 document.addEventListener("input",e=>{const t=e.target;if(!t||!t.id)return;
   if(t.id==="mbQ"){MBV.q=t.value;MBV.lim=40;clearTimeout(MB_IT);MB_IT=setTimeout(mbKRefresh,150);return}
   if(!MBV.cr)return;const c=MBV.cr;
