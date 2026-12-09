@@ -175,7 +175,7 @@ function mbGo(tab,k){MBV.tab=tab;if(k!==undefined)MBV.k=k;mbDraw();window.scroll
 /* --- Aujourd'hui --- */
 function mbIt(a,o){o=o||{};const k=o.noK?null:kOf(a.compteId),late=a.date<todayISO(),showD=a.date!==todayISO()&&!o.noD;
   return '<button type="button" class="mb-it" data-mba="'+esc(a.id)+'"><span class="mb-ico t-'+esc(a.type)+'">'+(I_EV[a.type]||I_EV.autre||"")+'</span><span class="grow"><b>'+esc(a.objet||ALBL[a.type]||"Action")+'</b>'+
-    '<small>'+(k?esc(k.nom):esc(o.noK&&a.details?String(a.details).trim().slice(0,90):''))+'</small></span><span class="mb-when num'+(late?' late':'')+'">'+(showD?esc(fday(a.date))+(a.heure?'<br>':''):'')+esc(mbHM(a.heure))+'</span></button>'}
+    '<small>'+(k?esc(k.nom):!a.compteId&&!o.noK?'Interne':esc(o.noK&&a.details?String(a.details).trim().slice(0,90):''))+'</small></span><span class="mb-when num'+(late?' late':'')+'">'+(showD?esc(fday(a.date))+(a.heure?'<br>':''):'')+esc(mbHM(a.heure))+'</span></button>'}
 /* --- Agenda : calendrier (semaine ou mois), journée choisie en dessous --- */
 const mbWk0=d=>addD(d,-((dObj(d).getDay()+6)%7));
 const mbMAdd=(iso,n)=>{const [y,m]=iso.split("-").map(Number),d=new Date(y,m-1+n,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01"};
@@ -201,7 +201,7 @@ function mbJour(){const c=mbCal(),t=todayISO(),D=mbDays(),M=mbDayMap(D[0]<c.sel?
   const R=x.r.slice().sort((p,q)=>(p.heure||"").localeCompare(q.heure||""));
   const row=a=>{const k=kOf(a.compteId),done=a.statut==="fait",end=a.heure&&/^\d{1,2}:\d{2}$/.test(a.heure)?(()=>{const [h,mi]=a.heure.split(":").map(Number),e=h*60+mi+(OL_DUR[a.type]||30);return String(Math.floor(e/60)%24).padStart(2,"0")+"h"+String(e%60).padStart(2,"0")})():"";
     return '<button type="button" class="mb-ev k-'+mbDotK(a)+(done?' done':'')+(!done&&a.date<t?' late':'')+'" '+(done?'data-mbread':'data-mba')+'="'+esc(a.id)+'"><span class="mb-tm">'+(a.heure?esc(mbHM(a.heure))+(end&&isRdv(a.type)?'<small>'+end+'</small>':''):'<small>Journée</small>')+'</span>'+
-      '<span class="grow"><b>'+(done?MI_CHK:'')+esc(a.objet||ALBL[a.type]||"Action")+'</b><small>'+esc([ALBL[a.type],k?k.nom:""].filter(Boolean).join(" · "))+'</small></span></button>'};
+      '<span class="grow"><b>'+(done?MI_CHK:'')+esc(a.objet||ALBL[a.type]||"Action")+'</b><small>'+esc([ALBL[a.type],k?k.nom:a.compteId?"":"Interne"].filter(Boolean).join(" · "))+'</small></span></button>'};
   const rrow=r=>'<button type="button" class="mb-ev k-reu'+(r.statut==="fait"?' done':'')+'" data-mbrs="'+esc(r.id)+'"><span class="mb-tm">'+(r.heure?esc(mbHM(r.heure)):'<small>Journée</small>')+'</span><span class="grow"><b>'+esc(rsTitle(r))+'</b><small>'+esc(["Réunion",r.agence].filter(Boolean).join(" · "))+'</small></span></button>';
   const drow=d=>{const k=kOf(d.compteId),ct=ctById(d.contactId)||(k?principal(k.id):null);
     return '<div class="mb-ev k-rel"><span class="mb-tm"><small>Relance</small></span><span class="grow"><b>'+esc(k?k.nom:"Devis")+'</b><small>'+esc((d.numero?"Devis n° "+d.numero+" · ":"")+eur(dvSum(d).tot)+" HT")+'</small></span>'+
@@ -277,7 +277,7 @@ function mbRead(id){const a=S.actions.find(x=>x.id===id);if(!a)return;const k=kO
 
 /* --- CR : texte libre collé (dicté à BlueGen), compte et contact proposés d'après le texte --- */
 const MB_CRT={visite:"Compte rendu de RDV",visio:"Compte rendu de visio",appel:"Compte rendu d'appel",autre:"Compte rendu"};
-const mbCrBlank=()=>({txt:"",kid:"",kq:"",ctid:"",type:"visite",date:todayISO(),objet:"",aid:"",su:false,sut:"appel",sud:addD(todayISO(),7),suo:"",done:null});
+const mbCrBlank=()=>({interne:false,txt:"",kid:"",kq:"",ctid:"",type:"visite",date:todayISO(),objet:"",aid:"",su:false,sut:"appel",sud:addD(todayISO(),7),suo:"",done:null});
 function mbCr(){if(!MBV.cr){let d=null;try{d=JSON.parse(localStorage.getItem(MB_CRK)||"null")}catch(e){}MBV.cr=Object.assign(mbCrBlank(),d||{},{done:null})}return MBV.cr}
 const mbCrKeep=()=>{try{const c=Object.assign({},MBV.cr);delete c.done;localStorage.setItem(MB_CRK,JSON.stringify(c))}catch(e){}};
 function mbDetect(txt){const T=" "+nh(txt)+" ";if(T.trim().length<3)return {k:[],ct:[]};const ks=[],cts=[];
@@ -297,7 +297,7 @@ function mbCrView(){const c=mbCr(),k=kOf(c.kid),t=todayISO();
   const seg=(name,cur,opts)=>'<div class="mb-seg">'+opts.map(([v,l])=>'<button type="button" data-mbset="'+name+'" data-v="'+esc(v)+'" aria-pressed="'+(cur===v)+'">'+esc(l)+'</button>').join("")+'</div>';
   return '<section class="mb-card"><div class="mb-row"><h3>Texte du compte rendu</h3><button class="btn" type="button" data-mbpaste="1">'+MI_PASTE+'Coller</button></div>'+
       '<textarea id="mbcrT" rows="9" placeholder="Dicte ton compte rendu à ton agent BlueGen, copie-le, puis colle-le ici.">'+esc(c.txt)+'</textarea><p class="mb-note" id="mbcrN">'+(c.txt?pl(c.txt.trim().split(/\s+/).length,"mot"):'Le brouillon est gardé si tu passes d\'une appli à l\'autre.')+'</p></section>'+
-    '<section class="mb-card"><h3>Compte</h3>'+(k?'<div class="mb-chosen"><b>'+esc(k.nom)+'</b><small>'+esc([k.type,k.ville].filter(Boolean).join(" · "))+'</small><button class="btn ghost" type="button" data-mbset="kid" data-v="">Changer</button></div>':
+    '<section class="mb-card"><h3>Compte</h3>'+(c.interne?'<div class="mb-chosen"><b>Interne</b><small>sans compte · AO, réunion, tâche…</small><button class="btn ghost" type="button" data-mbset="interne" data-v="">Changer</button></div>':k?'<div class="mb-chosen"><b>'+esc(k.nom)+'</b><small>'+esc([k.type,k.ville].filter(Boolean).join(" · "))+'</small><button class="btn ghost" type="button" data-mbset="kid" data-v="">Changer</button></div>':
       '<input id="mbcrK" type="text" placeholder="Nom du compte" value="'+esc(c.kq)+'" autocomplete="off"><div id="mbcrS" class="mb-chips"></div>')+
     (k?'<h3 class="mb-sub">Contact</h3><div class="mb-chips">'+ctOf(k.id).map(x=>'<button type="button" class="mb-chip" data-mbset="ctid" data-v="'+esc(c.ctid===x.id?"":x.id)+'" aria-pressed="'+(c.ctid===x.id)+'">'+esc(x.nom||x.mail)+'</button>').join("")+
       '<button type="button" class="mb-chip add" data-mbct="'+esc(k.id)+'">'+I_PLUS+'Contact</button></div>':'')+'</section>'+
@@ -318,18 +318,19 @@ function mbCrSugg(){const c=mbCr(),box=$("#mbcrS");if(!box||c.kid)return;const q
   const exact=q&&S.comptes.some(k=>nh(k.nom)===q);
   box.innerHTML=L.map(x=>'<button type="button" class="mb-chip" data-mbset="kid" data-v="'+esc(x.k.id)+'"><b>'+esc(x.k.nom)+'</b>'+(x.why?' <small>'+esc(x.why)+'</small>':'')+'</button>').join("")+
     (c.kq.trim()&&!exact?'<button type="button" class="mb-chip add" data-mbkcreate="1">'+I_PLUS+'Créer « '+esc(c.kq.trim())+' »</button>':'')+
+    '<button type="button" class="mb-chip" data-mbset="interne" data-v="1">Interne, sans compte</button>'+
     (!L.length&&!c.kq.trim()?'<span class="mb-note">Tape le nom, ou colle le texte : les comptes cités sont proposés.</span>':'')}
 function mbCrSave(){const c=mbCr(),txt=String(c.txt||"").trim(),t=todayISO();
   if(!txt){toast("Colle d'abord le texte du compte rendu.");const e=$("#mbcrT");if(e)e.focus();return}
-  if(!c.kid){toast("Choisis le compte.");const e=$("#mbcrK");if(e)e.focus();return}
+  if(!c.kid&&!c.interne){toast("Choisis le compte, ou « Interne ».");const e=$("#mbcrK");if(e)e.focus();return}
   let a=c.aid?S.actions.find(x=>x.id===c.aid):null;
   if(a){a=clone(a);a.statut="fait";a.faitLe=t;a.details=(String(a.details||"").trim()?a.details.trim()+"\n\n":"")+txt;if(c.ctid)a.contactId=c.ctid}
-  else{const ty=c.type||"visite";a=anorm({id:uid(),creeLe:now(),compteId:c.kid,contactId:c.ctid||((principal(c.kid)||{}).id||""),type:ty,date:c.date||t,statut:"fait",faitLe:t,
+  else{const ty=c.type||"visite";a=anorm({id:uid(),creeLe:now(),compteId:c.kid||"",contactId:c.kid?(c.ctid||((principal(c.kid)||{}).id||"")):"",type:ty,date:c.date||t,statut:"fait",faitLe:t,
       objet:c.objet.trim()||MB_CRT[ty]||"Compte rendu",details:txt,origine:"iphone"});
     if(!isRdv(ty)&&ty!=="evenement")a.cr={client:"",interne:"",contexte:"",besoins:"",prestas:[],potentiel:"",concurrence:"",decisions:"",suites:""}}
   put("actions",a);let su="";
-  if(c.su&&c.sud){su=c.sud;put("actions",anorm({id:uid(),creeLe:now(),compteId:c.kid,contactId:a.contactId,type:c.sut||"appel",date:c.sud,statut:"afaire",objet:c.suo.trim()||(ALBL[c.sut]||"Suite"),origine:"iphone"}))}
-  restage(c.kid);MBV.cr=Object.assign(mbCrBlank(),{done:{kid:c.kid,suite:su}});try{localStorage.removeItem(MB_CRK)}catch(e){}commit();window.scrollTo(0,0)}
+  if(c.su&&c.sud){su=c.sud;put("actions",anorm({id:uid(),creeLe:now(),compteId:c.kid||"",contactId:a.contactId,type:c.sut||"appel",date:c.sud,statut:"afaire",objet:c.suo.trim()||(ALBL[c.sut]||"Suite"),origine:"iphone"}))}
+  if(c.kid)restage(c.kid);MBV.cr=Object.assign(mbCrBlank(),{done:{kid:c.kid,suite:su}});try{localStorage.removeItem(MB_CRK)}catch(e){}commit();window.scrollTo(0,0)}
 
 /* --- Nouveau --- */
 function mbPlus(){const k=kOf(MBV.k);const B=[["visite","RDV",I_EV.visite],["appel","Appel",I_EV.appel],["tache","Rappel / tâche",I_EV.tache],["note","Note",I_EV.note||I_CR],["mail","Mail",I_MAIL]];
@@ -382,7 +383,7 @@ function mbTdbBlock(id){const t=todayISO(),A=S.actions,O=A.filter(isOpen),ti=DWT
   const krow=(k,sub,right)=>{const ct=principal(k.id);return '<div class="mb-it ro"><button type="button" class="grow mb-ctn" data-mbk="'+esc(k.id)+'"><b>'+esc(k.nom)+'</b><small>'+sub+'</small></button>'+(right||'')+(ct&&mbTel(ct.tel)?'<a class="mb-ic" href="tel:'+esc(mbTel(ct.tel))+'" title="Appeler '+esc(ct.nom)+'">'+I_TEL+'</a>':'')+'</div>'};
   if(id==="suividevis")return card(mbDvBlock());
   if(id==="kpis"){const late=O.filter(a=>a.date&&a.date<t),tod=O.filter(a=>a.date===t),rdv7=O.filter(a=>isRdv(a.type)&&a.date>=t&&a.date<=addD(t,7)).sort((a,b)=>(a.date+(a.heure||"")).localeCompare(b.date+(b.heure||"")));
-    const mk=t.slice(0,7),visM=A.filter(a=>a.type==="visite"&&a.statut==="fait"&&(a.date||"").slice(0,7)===mk).length,obj=Number(S.settings.objectif)||0;
+    const mk=t.slice(0,7),visM=A.filter(a=>a.type==="visite"&&a.statut==="fait"&&a.compteId&&(a.date||"").slice(0,7)===mk).length,obj=Number(S.settings.objectif)||0;
     const opps=S.cibles.filter(c=>c.opp&&c.opp.creee),oo=opps.filter(c=>c.opp.statut==="Ouvert"),won=opps.filter(c=>c.opp.statut==="Conclue");
     const tile=(cls,l,v,d,act)=>'<'+(act?'button type="button" '+act:'div')+' class="mb-kpi '+cls+'"><span>'+l+'</span><b class="num">'+v+'</b><small>'+d+'</small></'+(act?'button':'div')+'>';
     return card('<div class="mb-kpis">'+tile(late.length?'bad':'','En retard',late.length,late.length?'à rattraper':'aucune',late.length?'data-mblist="late"':'')+
@@ -480,7 +481,8 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   if(d.mbcrnew!=null){MBV.cr=mbCrBlank();try{localStorage.removeItem(MB_CRK)}catch(_){}mbDraw();return}
   if(d.mbkcreate!=null){const c=mbCr(),nm=c.kq.trim();if(!nm)return;const k=ensureCompte(nm,{origine:"iphone"});c.kid=k.id;c.kq="";mbCrKeep();commit();toast("Compte « "+k.nom+" » créé");return}
   if(d.mbset!=null){const c=mbCr(),f=d.mbset;
-    if(f==="su"){c.su=t.checked}else c[f]=d.v;
+    if(f==="su"){c.su=t.checked}else if(f==="interne"){c.interne=!!d.v;if(c.interne){c.kid="";c.aid="";c.ctid=""}}else c[f]=d.v;
+    if(f==="kid"&&c.kid)c.interne=false;
     if(f==="kid"){c.aid="";c.ctid="";mbAuto(c)}
     if(f==="aid"&&c.aid){const a=S.actions.find(x=>x.id===c.aid);if(a&&a.contactId&&!c.ctid)c.ctid=a.contactId}
     mbCrKeep();mbDraw();return}});
@@ -505,6 +507,9 @@ window.matchMedia("(max-width:700px)").addEventListener("change",()=>{mbDraw();i
 document.addEventListener("visibilitychange",()=>{if(mbOn())return;
   if(document.visibilityState==="hidden"){if(MB_DIRTY)mbWriteCopy(false)}
   else if(Date.now()-MB_SCAN>20000){MB_SCAN=Date.now();mbIntegrate(false)}});
+/* Compte « Interne » : ses actions deviennent des actions internes, sans compte (le compte reste, à supprimer si on veut) */
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-intmig]");if(!b)return;const id=b.dataset.intmig,L=S.actions.filter(a=>a.compteId===id);
+  if(!L.length)return;L.forEach(a=>{const o=clone(a);o.compteId="";o.contactId="";o.cibleId="";put("actions",o)});commit();toast(pl(L.length,"action passée","actions passées")+" en interne, sans compte")});
 function mbPcOpen(){if(MODAL)closeModal();mbPcDraw()}
 
 /* Bouton « iPhone » du PC, bouton de retour au mode iPhone, hors connexion */

@@ -34,7 +34,7 @@ function calNav(key,dir){const st=UI.cal[key];if(dir===0)st.ref=todayISO();else 
 
 /* ---------- Tableau de bord ---------- */
 function monthsBack(n){const out=[];const d=new Date();d.setDate(1);for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);out.push({k:x.getFullYear()+"-"+pad(x.getMonth()+1),l:x.toLocaleDateString("fr-FR",{month:"short"}).replace(".","")+" "+String(x.getFullYear()).slice(2)})}return out}
-function chartVisits(){const done=S.actions.filter(a=>a.type==="visite"&&a.statut==="fait"),mk=todayISO().slice(0,7),obj=Number(S.settings.objectif)||0;
+function chartVisits(){const done=S.actions.filter(a=>a.type==="visite"&&a.statut==="fait"&&a.compteId),mk=todayISO().slice(0,7),obj=Number(S.settings.objectif)||0;
   const months=monthsBack(6),perM=months.map(m=>done.filter(a=>(a.date||"").slice(0,7)===m.k).length),maxV=Math.max(obj,...perM,4);
   const W=560,H=200,pl_=30,pr=10,pt=18,pb=28,iw=W-pl_-pr,ih=H-pt-pb,bw=iw/months.length,y=v=>pt+ih-(v/maxV)*ih;
   const ticks=[];const step=Math.max(1,Math.ceil(maxV/4));for(let t=0;t<=maxV;t+=step)ticks.push(t);
@@ -61,7 +61,7 @@ function renderTdb(){
   const el=$("#view-tdb"),t=todayISO(),A=S.actions,O=A.filter(isOpen);
   const late=O.filter(a=>a.date&&a.date<t),tod=O.filter(a=>a.date===t),wk=addD(t,7);
   const rdv7=O.filter(a=>isRdv(a.type)&&a.date>=t&&a.date<=wk);
-  const mk=t.slice(0,7),visM=A.filter(a=>a.type==="visite"&&a.statut==="fait"&&(a.date||"").slice(0,7)===mk).length,obj=Number(S.settings.objectif)||0;
+  const mk=t.slice(0,7),visM=A.filter(a=>a.type==="visite"&&a.statut==="fait"&&a.compteId&&(a.date||"").slice(0,7)===mk).length,obj=Number(S.settings.objectif)||0;
   const opps=S.cibles.filter(c=>c.opp.creee),oOpen=opps.filter(c=>c.opp.statut==="Ouvert"),won=opps.filter(c=>c.opp.statut==="Conclue");
   const R=relancesDues();
   const dl=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
@@ -112,13 +112,13 @@ function renderTdb(){
 }
 
 /* ---------- Agenda & actions ---------- */
-const AGF=[["afaire","À faire"],["retard","En retard"],["nodate","Sans date"],["faites","Faites"],["cr","Comptes rendus"],["toutes","Toutes"]];
+const AGF=[["afaire","À faire"],["retard","En retard"],["nodate","Sans date"],["faites","Faites"],["cr","Comptes rendus"],["interne","Interne"],["toutes","Toutes"]];
 function agBase(){const q=nh(UI.ag.q),ty=UI.ag.type;
   /* Réunions (sans compte) : planifiées, tenues ou annulées, à côté des actions */
   const R=!ty||ty==="reunion"?S.reunions.filter(r=>!q||rsHay(r).includes(q)):[];
   if(ty==="reunion")return R;
-  return R.concat(S.actions.filter(a=>{if(ty&&a.type!==ty)return false;if(q){const k=kOf(a.compteId),ct=ctById(a.contactId);if(!nh([a.objet,a.details,a.resultat,k&&k.nom,ct&&ct.nom,a.accompagnant].join(" ")).includes(q))return false}return true}))}
-const agFilt=(f,a)=>{const t=todayISO();return f==="afaire"?isOpen(a):f==="retard"?isOpen(a)&&a.date&&a.date<t:f==="nodate"?isOpen(a)&&!a.date:f==="faites"?a.statut!=="afaire":f==="cr"?(isRs(a)?a.statut==="fait":!!a.cr):true};
+  return R.concat(S.actions.filter(a=>{if(ty&&a.type!==ty)return false;if(q){const k=kOf(a.compteId),ct=ctById(a.contactId);if(!nh([a.objet,a.details,a.resultat,k?k.nom:a.compteId?"":"interne sans compte",ct&&ct.nom,a.accompagnant].join(" ")).includes(q))return false}return true}))}
+const agFilt=(f,a)=>{const t=todayISO();return f==="afaire"?isOpen(a):f==="retard"?isOpen(a)&&a.date&&a.date<t:f==="nodate"?isOpen(a)&&!a.date:f==="faites"?a.statut!=="afaire":f==="cr"?(isRs(a)?a.statut==="fait":!!a.cr):f==="interne"?isRs(a)||!a.compteId:true};
 function renderAgenda(){
   const el=$("#view-agenda"),B=agBase(),f=UI.ag.f,L=B.filter(a=>agFilt(f,a));
   let h=pageH("Actions commerciales","Agenda &amp; actions",pl(S.actions.filter(isOpen).length,"action")+" à faire · "+pl(S.actions.filter(a=>a.statut==="fait").length,"action réalisée","actions réalisées")+(S.reunions.some(isOpen)?" · "+pl(S.reunions.filter(isOpen).length,"réunion planifiée","réunions planifiées"):""),
@@ -128,6 +128,9 @@ function renderAgenda(){
     (UI.ag.vue==="liste"?'<div class="chips grow">'+AGF.map(([k,l])=>'<button type="button" class="chip" data-agf="'+k+'" aria-pressed="'+(f===k)+'">'+l+'<span class="n num">'+B.filter(a=>agFilt(k,a)).length+'</span></button>').join("")+'</div>':'<span class="grow"></span>')+
     '<select id="agTy" aria-label="Type d\'action" style="width:auto"><option value="">Tous les types</option>'+ATYPES.map(([k,l])=>'<option value="'+k+'"'+(UI.ag.type===k?' selected':'')+'>'+esc(l)+'</option>').join("")+'<option value="reunion"'+(UI.ag.type==="reunion"?' selected':'')+'>Réunion</option></select>'+
     '<input type="search" id="agQ" value="'+esc(UI.ag.q)+'" placeholder="Rechercher (compte, objet, contact…)" style="width:260px"></div>';
+  /* Ancienne habitude : un compte « Interne » ; ses actions peuvent passer en interne, sans compte */
+  if(UI.ag.vue==="liste"&&f==="interne"){const KI=S.comptes.find(k=>nh(k.nom)==="interne"),nI=KI?S.actions.filter(a=>a.compteId===KI.id).length:0;
+    if(nI)h+='<div class="notice" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span style="flex:1;min-width:240px">'+pl(nI,"action rangée","actions rangées")+' sur le compte « '+esc(KI.nom)+' ».</span><button class="btn primary" type="button" data-intmig="'+esc(KI.id)+'">Les passer en interne, sans compte</button></div>'}
   if(UI.ag.vue!=="liste"){UI.cal.agenda.mode=UI.ag.vue;h+='<div class="panel">'+calHTML("agenda")+'</div>';
     const late=S.actions.concat(S.reunions).filter(a=>isOpen(a)&&a.date&&a.date<todayISO()).sort(aSort);
     if(late.length)h+='<div class="panel"><div class="ph"><h2>En retard</h2><span class="sub num">'+late.length+'</span></div><div class="todo">'+late.slice(0,12).map(a=>isRs(a)?rsTItem(a,{full:true}):tItem(a,{full:true})).join("")+'</div></div>';
@@ -148,7 +151,7 @@ function renderAgenda(){
         '<td class="num'+(late?' late':'')+'" style="white-space:nowrap">'+(a.date?esc(fday(a.date))+(a.date.slice(0,4)!==t.slice(0,4)?' '+a.date.slice(0,4):''):'<span class="sub">—</span>')+(a.heure?'<div class="sub">'+esc(a.heure.replace(":","h"))+'</div>':'')+'</td>'+
         '<td><span class="eic eic-'+esc(a.type)+'" style="vertical-align:middle">'+(I_EV[a.type]||I_EV.autre)+'</span> <span class="sub">'+esc(ESHORT[a.type]||a.type)+'</span></td>'+
         '<td><b style="font-weight:500">'+esc(a.objet||ALBL[a.type])+'</b>'+(a.cr?' <span class="pill tone-info" style="font-size:11px">Compte rendu</span>':'')+(a.details?'<div class="sub" style="max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.details)+'</div>':'')+'</td>'+
-        '<td>'+(k?'<button type="button" class="lk strong" data-kopen="'+esc(k.id)+'">'+esc(k.nom)+'</button>':'')+'</td><td class="sub">'+esc(ct?ct.nom:"")+'</td><td class="sub">'+esc(cb?campShort(cb):"")+'</td>'+
+        '<td>'+(k?'<button type="button" class="lk strong" data-kopen="'+esc(k.id)+'">'+esc(k.nom)+'</button>':!a.compteId?'<span class="pill pill-int">Interne</span>':'')+'</td><td class="sub">'+esc(ct?ct.nom:"")+'</td><td class="sub">'+esc(cb?campShort(cb):"")+'</td>'+
         '<td><span class="pill tone-'+stTone(a)+'">'+esc(stLbl(a))+'</span>'+(a.resultat?'<div class="sub">'+esc(a.resultat)+'</div>':'')+'</td></tr>'}}
   h+='</tbody></table></div>'+(L.length>lim?'<div class="pager"><button class="btn" type="button" data-act="agmore">Afficher plus</button><span class="sub">'+lim+' sur '+L.length+'</span></div>':'');
   el.innerHTML=h;

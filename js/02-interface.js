@@ -88,7 +88,7 @@ const qBtns=(kid,cid)=>{const d=(k)=>' data-anew="'+k+'"'+(kid?' data-k="'+esc(k
 
 /* ---------- Élément d'action (listes « à faire », fiche compte) ---------- */
 function tItem(a,o){o=o||{};const k=kOf(a.compteId),ct=ctById(a.contactId),late=isOpen(a)&&a.date&&a.date<todayISO();
-  const meta=[!o.noCompte&&k?'<button type="button" class="lk" data-kopen="'+esc(k.id)+'">'+esc(k.nom)+'</button>':'',ct?esc(ct.nom):'',a.resultat?esc(a.resultat):''].filter(Boolean).join(" · ");
+  const meta=[!o.noCompte&&k?'<button type="button" class="lk" data-kopen="'+esc(k.id)+'">'+esc(k.nom)+'</button>':!o.noCompte&&!a.compteId?'<span class="pill pill-int">Interne</span>':'',ct?esc(ct.nom):'',a.resultat?esc(a.resultat):''].filter(Boolean).join(" · ");
   return '<div class="ti'+(a.statut!=="afaire"?' done':'')+'" data-aid="'+esc(a.id)+'"><button type="button" class="ck'+(a.statut==="fait"?' on':'')+'" data-done="'+esc(a.id)+'" title="'+(a.statut==="fait"?"Rouvrir":"Marquer comme fait")+'" aria-label="'+(a.statut==="fait"?"Rouvrir":"Marquer comme fait")+' : '+esc(a.objet||ALBL[a.type])+'">'+(a.statut==="fait"?I_CHECK:'')+'</button>'+
    '<span class="eic eic-'+esc(a.type)+'" title="'+esc(ALBL[a.type]||a.type)+'">'+(I_EV[a.type]||I_EV.autre)+'</span>'+
    '<div style="min-width:0"><div class="o">'+esc(a.objet||(a.details?(a.details.length>90?a.details.slice(0,90)+"…":a.details):ALBL[a.type]||"Action"))+'</div>'+(meta?'<div class="m">'+meta+'</div>':'')+'</div>'+
@@ -167,18 +167,18 @@ function drawAction(){
 }
 async function amSave(){
   amRead();const a=AM;
-  if(!a._k){toast("Indiquez le compte.");$("#am-k").focus({preventScroll:true});return}
-  let k=findCompte(a._k),created=false;
-  if(!k){k=ensureCompte(a._k,{origine:"action"});created=true}
-  a.compteId=k.id;if(!a.objet&&a.type!=="note")a.objet=ALBL[a.type];
+  /* Sans compte : action interne (AO à rendre, tâche, note…), hors indicateurs commerciaux */
+  let k=a._k?findCompte(a._k):null,created=false;
+  if(a._k&&!k){k=ensureCompte(a._k,{origine:"action"});created=true}
+  a.compteId=k?k.id:"";if(!k){a.contactId="";a.cibleId=""}if(!a.objet&&a.type!=="note")a.objet=ALBL[a.type];
   if(a.statut==="fait"&&!a.faitLe)a.faitLe=todayISO();if(a.statut!=="fait")a.faitLe="";
   if(a.statut==="fait"&&!a.date)a.date=todayISO();
   const suite=a._suite;const o=Object.assign({},a);delete o._k;delete o._suite;delete o._crOpen;if(!o.cr||!crOK(o.type))delete o.cr;
   put("actions",o);
-  if(suite){put("actions",anorm({id:uid(),creeLe:now(),compteId:k.id,cibleId:a.cibleId,contactId:a.contactId,type:suite.type||"tache",date:suite.date||"",objet:suite.objet||ALBL[suite.type]||"Suite",statut:"afaire"}))}
-  const integ=o.cr?crToCible(o,k):"";
-  restage(k.id);const wasNew=amNew;closeModal();commit();if(D)drawDrawer();
-  toast((wasNew?(o.cr?"Compte rendu enregistré":"Action ajoutée"):"Action enregistrée")+" dans « "+k.nom+" »"+(suite?" · suite planifiée":"")+integ+(created?" · compte créé":""));
+  if(suite){put("actions",anorm({id:uid(),creeLe:now(),compteId:k?k.id:"",cibleId:a.cibleId,contactId:a.contactId,type:suite.type||"tache",date:suite.date||"",objet:suite.objet||ALBL[suite.type]||"Suite",statut:"afaire"}))}
+  const integ=o.cr&&k?crToCible(o,k):"";
+  if(k)restage(k.id);const wasNew=amNew;closeModal();commit();if(D)drawDrawer();
+  toast((wasNew?(o.cr?"Compte rendu enregistré":"Action ajoutée"):"Action enregistrée")+(k?" dans « "+k.nom+" »":" · interne, sans compte")+(suite?" · suite planifiée":"")+integ+(created?" · compte créé":""));
 }
 async function amDelete(btn){if(!amDel){amDel=true;btn.classList.add("armed");btn.textContent="Confirmer la suppression";return}
   const kid=AM.compteId;lkDropOwner("action",AM.id);drop("actions",AM.id);restage(kid);closeModal();commit();if(D)drawDrawer();toast("Action supprimée")}
