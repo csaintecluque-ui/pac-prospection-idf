@@ -31,6 +31,8 @@ const MI_BACK=SV+'<path d="M10 3 5 8l5 5"/></svg>';
 const MI_PASTE=SV+'<rect x="3.5" y="3" width="9" height="11" rx="1.5"/><path d="M6 3V2h4v1M6 7h4M6 9.5h4M6 12h2.5"/></svg>';
 const MI_PIN=SV+'<path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></svg>';
 const MI_PHONE=SV+'<rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.3h2"/></svg>';
+const MI_TDB=SV+'<path d="M7 2.6A5.6 5.6 0 1 0 13.4 9H7z"/><path d="M9.2 1.5a5.3 5.3 0 0 1 5.3 5.3H9.2z"/></svg>';
+const MI_UP=SV+'<path d="m4 10 4-4 4 4"/></svg>';
 const MI_CHK=SV+'<path d="m3 8.5 3 3 7-7"/></svg>';
 
 /* ================= Base : ce que contenait la dernière copie du PC reçue sur cet iPhone ================= */
@@ -160,13 +162,13 @@ function mbEnsure(){let m=$("#mob");if(m)return m;
 function mbDraw(){const on=mbOn();document.body.classList.toggle("mob",on);const pcb=$("#mbBackMob");if(pcb)pcb.hidden=!(MB.force==="pc"&&mbSmall());
   if(!on){const m=$("#mob");if(m)m.hidden=true;return}
   const m=mbEnsure();m.hidden=false;const P=mbPending(),np=mbUnsent(P).length;
-  const TT=[["jour","Agenda",MI_JOUR],["comptes","Comptes",MI_K],["cr","CR",I_CR],["plus","Nouveau",I_PLUS],["sync","Échanges",MI_SYNC]];
-  const ti={jour:"Agenda",comptes:MBV.k?"Compte":"Comptes",cr:"Compte rendu",plus:"Nouveau",sync:"Échanges"}[MBV.tab];
+  const TT=[["jour","Agenda",MI_JOUR],["comptes","Comptes",MI_K],["plus","Nouveau",I_PLUS],["tdb","Tableau de bord",MI_TDB],["sync","Échanges",MI_SYNC]];
+  const ti={jour:"Agenda",comptes:MBV.k?"Compte":"Comptes",cr:"Compte rendu",plus:"Nouveau",tdb:"Tableau de bord",sync:"Échanges"}[MBV.tab];
   const lg=document.querySelector(".brand svg");
   $("#mbH").innerHTML=(lg?lg.outerHTML.replace("<svg ",'<svg class="lg" '):'')+'<h1>'+esc(ti)+'</h1>'+
     '<button class="mb-pend'+(np?' on':'')+'" type="button" data-mbtab="sync" title="Échanges avec le PC">'+MI_SYNC+(np?'<span class="num">'+np+'</span>':'')+'</button>';
-  $("#mbT").innerHTML=TT.map(([k,l,i])=>'<button type="button" data-mbtab="'+k+'" class="'+(k==="cr"?'cr':'')+'"'+(MBV.tab===k?' aria-current="page"':'')+'>'+i+'<span>'+l+'</span>'+(k==="sync"&&np?'<b class="num">'+np+'</b>':'')+'</button>').join("");
-  const C=$("#mbC");C.innerHTML=MBV.tab==="comptes"?(MBV.k?mbFiche(MBV.k):mbComptes()):MBV.tab==="cr"?mbCrView():MBV.tab==="plus"?mbPlus():MBV.tab==="sync"?mbSync(P):mbJour();
+  $("#mbT").innerHTML=TT.map(([k,l,i])=>'<button type="button" data-mbtab="'+k+'" class="'+(k==="plus"?'ctr':'')+'"'+(MBV.tab===k||(k==="plus"&&MBV.tab==="cr")?' aria-current="page"':'')+'>'+i+'<span>'+l+'</span>'+(k==="sync"&&np?'<b class="num">'+np+'</b>':'')+'</button>').join("");
+  const C=$("#mbC");C.innerHTML=MBV.tab==="comptes"?(MBV.k?mbFiche(MBV.k):mbComptes()):MBV.tab==="cr"?mbCrView():MBV.tab==="plus"?mbPlus():MBV.tab==="tdb"?mbTdb():MBV.tab==="sync"?mbSync(P):mbJour();
   if(MBV.tab==="cr")mbCrSugg()}
 function mbGo(tab,k){MBV.tab=tab;if(k!==undefined)MBV.k=k;mbDraw();window.scrollTo(0,0)}
 
@@ -331,14 +333,94 @@ function mbCrSave(){const c=mbCr(),txt=String(c.txt||"").trim(),t=todayISO();
 
 /* --- Nouveau --- */
 function mbPlus(){const k=kOf(MBV.k);const B=[["visite","RDV",I_EV.visite],["appel","Appel",I_EV.appel],["tache","Rappel / tâche",I_EV.tache],["note","Note",I_EV.note||I_CR],["mail","Mail",I_MAIL]];
-  return '<section class="mb-card"><h3>Action'+(k?' · '+esc(k.nom):'')+'</h3><div class="mb-grid">'+B.map(([t,l,i])=>'<button type="button" class="mb-big" data-mbnew="'+t+'"'+(k?' data-k="'+esc(k.id)+'"':'')+'>'+(i||"")+'<span>'+l+'</span></button>').join("")+
-    '<button type="button" class="mb-big" data-mbtab="cr">'+I_CR+'<span>Compte rendu</span></button></div></section>'+
+  return '<button type="button" class="btn primary mb-save" data-mbtab="cr">'+I_CR+'Compte rendu'+(k?' · '+esc(k.nom):'')+'</button>'+
+    '<section class="mb-card"><h3>Action'+(k?' · '+esc(k.nom):'')+'</h3><div class="mb-grid">'+B.map(([t,l,i])=>'<button type="button" class="mb-big" data-mbnew="'+t+'"'+(k?' data-k="'+esc(k.id)+'"':'')+'>'+(i||"")+'<span>'+l+'</span></button>').join("")+
+    '</div></section>'+
     '<section class="mb-card"><h3>Fiches</h3><div class="mb-grid"><button type="button" class="mb-big" data-mbct="'+esc(k?k.id:"")+'">'+MI_PHONE+'<span>Contact</span></button><button type="button" class="mb-big" data-mbknew="1">'+MI_K+'<span>Compte</span></button></div>'+
     '<p class="mb-note">Les devis se créent et se modifient sur le PC.</p></section>'}
 function mbPickCompte(then){showModal(mHead("Contact","Pour quel compte ?")+'<div class="db"><input id="mbPk" type="search" placeholder="Nom du compte" autocomplete="off"><div id="mbPkL" class="mb-list"></div></div><div class="df"><span class="grow"></span><button class="btn" type="button" data-act="mclose">Annuler</button></div>',"mbpick");
   MBV._pick=then;const draw=()=>{const q=nh(vOf("mbPk")),L=S.comptes.filter(k=>!/sans compte/i.test(k.nom)&&(!q||nh(k.nom).includes(q))).slice(0,30);
     $("#mbPkL").innerHTML=L.map(k=>'<button type="button" class="mb-it" data-mbpk="'+esc(k.id)+'"><span class="grow"><b>'+esc(k.nom)+'</b><small>'+esc(k.ville||"")+'</small></span></button>').join("")||'<p class="mb-empty">Aucun compte.</p>'};
   draw();$("#mbPk").addEventListener("input",draw);setTimeout(()=>{const e=$("#mbPk");if(e)e.focus()},60)}
+
+/* --- Tableau de bord : blocs du tableau de bord du PC, choisis et rangés sur cet iPhone --- */
+const MB_DEF=["suividevis","kpis"];
+function mbDashCfg(){const ids=DW.map(x=>x[0]);let c=Array.isArray(MB.dash)?MB.dash.filter(x=>x&&ids.includes(x.id)):MB_DEF.map(id=>({id,on:true}));
+  ids.forEach(id=>{if(!c.some(x=>x.id===id))c.push({id,on:false})});MB.dash=c;return c}
+const mbDvPer=()=>{const t=todayISO(),p=MB.dvPer||"annee";return p==="tout"?S.devis:p==="12m"?S.devis.filter(d=>(d.date||"")>addD(t,-365)):S.devis.filter(d=>(d.date||"").slice(0,4)===t.slice(0,4))};
+function mbArc(R,r,a0,a1){const P=(q,a)=>(100+q*Math.cos(a)).toFixed(2)+" "+(100+q*Math.sin(a)).toFixed(2),L=a1-a0>Math.PI?1:0;
+  return "M"+P(R,a0)+"A"+R+" "+R+" 0 "+L+" 1 "+P(R,a1)+"L"+P(r,a1)+"A"+r+" "+r+" 0 "+L+" 0 "+P(r,a0)+"Z"}
+/* Un devis sorti est gagné ou perdu : les « sans suite » comptent avec les perdus */
+function mbDvSegs(K){return [["acc","Gagnés",K.accM,K.acc,"ok"],["per","Perdus",(K.refM||0)+(K.ssM||0),(K.ref||0)+(K.ss||0),"bad"],["att","En attente",K.attM,K.att,"warn"]].filter(x=>x[2]>0||x[3]>0)}
+let MB_DV=null;
+function mbDvBlock(){const K=dvKpis(mbDvPer()),G=mbDvSegs(K),byM=G.reduce((a,x)=>a+x[2],0)>0,tot=G.reduce((a,x)=>a+(byM?x[2]:x[3]),0),y=todayISO().slice(0,4),per=MB.dvPer||"annee";
+  const pc=v=>tot?Math.round(v/tot*100):0;MB_DV={K,G,byM,tot};
+  let svg="";if(tot){let a=-Math.PI/2;const gap=G.length>1?.025:0;
+    G.forEach(x=>{const v=byM?x[2]:x[3];if(!v)return;const da=v/tot*2*Math.PI;let a0=a+gap/2,a1=a+da-gap/2;
+      if(da>=2*Math.PI-1e-6)svg+='<path class="mb-sg '+x[4]+'" data-seg="'+x[0]+'" d="'+mbArc(92,60,-Math.PI/2,Math.PI/2)+mbArc(92,60,Math.PI/2,3*Math.PI/2)+'"/>';
+      else svg+='<path class="mb-sg '+x[4]+'" data-seg="'+x[0]+'" d="'+mbArc(92,60,a0,Math.max(a0+.001,a1))+'"/>';a+=da})}
+  const chips=[["annee","Année "+y],["12m","12 mois"],["tout","Tout"]].map(([v,l])=>'<button type="button" class="mb-chip" data-mbdvper="'+v+'" aria-pressed="'+(per===v)+'">'+l+'</button>').join("");
+  return '<div class="mb-chips mb-per">'+chips+'</div>'+(tot?
+    '<div class="mb-donut"><svg viewBox="0 0 200 200" id="mbDv" role="img" aria-label="Répartition des devis">'+svg+'</svg><button type="button" class="mb-dnc" id="mbDvC" data-mbdvseg="">'+mbDvCenter("")+'</button></div>'+
+    '<p class="mb-note mb-hint">Pose le doigt sur une part pour voir son détail.</p>'+
+    '<div class="mb-dvl">'+G.map(x=>'<button type="button" class="mb-dvr" data-mbdvseg="'+x[0]+'"><i class="'+x[4]+'"></i><span class="grow">'+x[1]+'<small>'+pl(x[3],"devis","devis")+'</small></span><b class="num">'+eur(x[2])+'</b><span class="mb-pc num">'+pc(byM?x[2]:x[3])+' %</span></button>').join("")+'</div>'+
+    '<div class="mb-kv">'+
+      (K.taux!=null?'<div><span>Transformation</span><b class="num">'+K.tauxM+' %</b><small>en montant · '+K.taux+' % en nombre</small></div>':'<div><span>Transformation</span><b>—</b><small>aucun devis décidé</small></div>')+
+      '<div><span>Émis</span><b class="num">'+eur(K.emisM)+'</b><small>'+pl(K.emis,"devis","devis")+(K.bro?' · '+K.bro+' à envoyer':'')+'</small></div>'+
+      '<div><span>Réalisé</span><b class="num">'+eur(K.real)+'</b><small>reste à réaliser '+eur(K.reste)+'</small></div>'+
+      '<button type="button" data-mblist="rel"><span>À relancer</span><b class="num">'+K.rel+'</b><small>devis en attente</small></button></div>'+
+    '<p class="mb-note">Transformation : gagnés ÷ (gagnés + perdus). Les devis en attente ne comptent pas.</p>':
+    '<p class="mb-empty">Aucun devis sur cette période.</p>')}
+function mbDvCenter(k){const D=MB_DV;if(!D)return "";const x=D.G.find(g=>g[0]===k);
+  if(!x){const K=D.K;return '<span class="l">Transformation</span><b class="num">'+(K.taux!=null?K.tauxM+' %':'—')+'</b><small>'+(K.taux!=null?K.taux+' % en nombre':'aucun devis décidé')+'</small>'}
+  return '<span class="l '+x[4]+'">'+x[1]+'</span><b class="num">'+eur(x[2])+'</b><small>'+pl(x[3],"devis","devis")+' · '+(D.tot?Math.round((D.byM?x[2]:x[3])/D.tot*100):0)+' %</small>'}
+function mbDvSel(k){const c=$("#mbDvC");if(!c)return;c.innerHTML=mbDvCenter(k);
+  document.querySelectorAll("#mbDv .mb-sg").forEach(p=>p.classList.toggle("dim",!!k&&p.dataset.seg!==k));
+  document.querySelectorAll(".mb-dvr").forEach(r=>r.classList.toggle("on",r.dataset.mbdvseg===k))}
+function mbTdbBlock(id){const t=todayISO(),A=S.actions,O=A.filter(isOpen),ti=DWT[id]||id;
+  const card=(body,n,more)=>'<section class="mb-card mb-w" data-w="'+id+'"><div class="mb-row"><h3>'+esc(ti)+(n!=null?' · '+n:'')+'</h3>'+(more||'')+'</div>'+body+'</section>';
+  const krow=(k,sub,right)=>{const ct=principal(k.id);return '<div class="mb-it ro"><button type="button" class="grow mb-ctn" data-mbk="'+esc(k.id)+'"><b>'+esc(k.nom)+'</b><small>'+sub+'</small></button>'+(right||'')+(ct&&mbTel(ct.tel)?'<a class="mb-ic" href="tel:'+esc(mbTel(ct.tel))+'" title="Appeler '+esc(ct.nom)+'">'+I_TEL+'</a>':'')+'</div>'};
+  if(id==="suividevis")return card(mbDvBlock());
+  if(id==="kpis"){const late=O.filter(a=>a.date&&a.date<t),tod=O.filter(a=>a.date===t),rdv7=O.filter(a=>isRdv(a.type)&&a.date>=t&&a.date<=addD(t,7)).sort((a,b)=>(a.date+(a.heure||"")).localeCompare(b.date+(b.heure||"")));
+    const mk=t.slice(0,7),visM=A.filter(a=>a.type==="visite"&&a.statut==="fait"&&(a.date||"").slice(0,7)===mk).length,obj=Number(S.settings.objectif)||0;
+    const opps=S.cibles.filter(c=>c.opp&&c.opp.creee),oo=opps.filter(c=>c.opp.statut==="Ouvert"),won=opps.filter(c=>c.opp.statut==="Conclue");
+    const tile=(cls,l,v,d,act)=>'<'+(act?'button type="button" '+act:'div')+' class="mb-kpi '+cls+'"><span>'+l+'</span><b class="num">'+v+'</b><small>'+d+'</small></'+(act?'button':'div')+'>';
+    return card('<div class="mb-kpis">'+tile(late.length?'bad':'','En retard',late.length,late.length?'à rattraper':'aucune',late.length?'data-mblist="late"':'')+
+      tile(tod.length?'warn':'',"Aujourd'hui",tod.length,pl(tod.filter(a=>isRdv(a.type)).length,"RDV"),'data-mbcal="today" data-mbtab="jour"')+
+      tile('','RDV · 7 jours',rdv7.length,rdv7.length?esc(fday(rdv7[0].date)):'aucun')+
+      '<div class="mb-kpi"><span>Visites ce mois</span><b class="num">'+visM+(obj?'<small> / '+obj+'</small>':'')+'</b><div class="meter"><b style="width:'+(obj?Math.min(100,visM/obj*100):0)+'%"></b></div></div>'+
+      tile('','Opportunités',oo.length,eur(oo.reduce((s,c)=>s+(Number(c.opp.montant)||0),0))+' · '+pl(won.length,"gagnée"))+'</div>')}
+  if(id==="cal"){const L=O.filter(a=>a.date>=t&&a.date<=addD(t,6)&&a.origine!=="mailing").sort((a,b)=>(a.date+(a.heure||"99")).localeCompare(b.date+(b.heure||"99")));return card(L.length?L.slice(0,10).map(a=>mbIt(a)).join(""):'<p class="mb-empty">Rien de prévu cette semaine.</p>',null,'<button class="lk" type="button" data-mbtab="jour">Agenda</button>')}
+  if(id==="todo"){const L=O.filter(a=>a.date&&a.origine!=="mailing").sort((a,b)=>(a.date+(a.heure||"99")).localeCompare(b.date+(b.heure||"99")));return card(L.length?L.slice(0,8).map(a=>mbIt(a)).join(""):'<p class="mb-empty">Rien à faire.</p>',L.length)}
+  if(id==="prioA"){const seen=new Set(),L=S.cibles.filter(c=>isActive(c)&&c.priorite==="A"&&!nextFor(c)).filter(c=>{if(seen.has(c.compteId))return false;seen.add(c.compteId);return true});
+    return card(L.length?L.slice(0,8).map(c=>{const k=kOf(c.compteId);return k?krow(k,esc(campShort(c))+' · '+esc(SL[c.etape]||"")):''}).join(""):'<p class="mb-empty">Toutes tes cibles A ont une prochaine action.</p>',L.length)}
+  if(id==="recent"){const L=A.filter(a=>a.statut==="fait"&&a.origine!=="mailing").sort((a,b)=>String(b.faitLe||b.date).localeCompare(String(a.faitLe||a.date))).slice(0,8);
+    return card(L.length?L.map(a=>{const k=kOf(a.compteId);return '<button type="button" class="mb-it" data-mbread="'+esc(a.id)+'"><span class="mb-ico t-'+esc(a.type)+'">'+(I_EV[a.type]||"")+'</span><span class="grow"><b>'+esc(a.objet||ALBL[a.type])+'</b><small>'+esc(fday(a.date))+(k?' · '+esc(k.nom):'')+'</small></span></button>'}).join(""):'<p class="mb-empty">Aucune action réalisée.</p>')}
+  if(id==="crs"){const L=A.filter(isCR).concat(S.reunions.filter(r=>r.statut==="fait")).sort(aSortDesc).slice(0,6);
+    return card(L.length?L.map(a=>{if(isRs(a))return '<button type="button" class="mb-it" data-mbrs="'+esc(a.id)+'"><span class="mb-ico">'+I_CR+'</span><span class="grow"><b>'+esc(rsTitle(a))+'</b><small>'+esc(fday(a.date))+' · réunion</small></span></button>';
+      const k=kOf(a.compteId);return '<button type="button" class="mb-it" data-mbread="'+esc(a.id)+'"><span class="mb-ico">'+I_CR+'</span><span class="grow"><b>'+esc(k?k.nom:(a.objet||"Compte rendu"))+'</b><small>'+esc(fday(a.date))+(String(a.details||"").trim()?' · '+esc(String(a.details).trim().slice(0,90)):'')+'</small></span></button>'}).join(""):'<p class="mb-empty">Aucun compte rendu.</p>')}
+  if(id==="notes"){const L=(S.settings.notes||[]).slice().sort((a,b)=>(b.p?1:0)-(a.p?1:0)||String(b.c).localeCompare(String(a.c)));
+    return card(L.length?L.slice(0,8).map(n=>'<div class="mb-nt'+(n.p?' pin':'')+'">'+esc(n.t).replace(/\n/g,"<br>")+'</div>').join("")+'<p class="mb-note">Les notes se modifient sur le PC.</p>':'<p class="mb-empty">Aucune note.</p>',L.length||null)}
+  if(id==="devis"||id==="perdus"){const KH=S.comptes.filter(k=>k.histo),yp=String(new Date().getFullYear()-1);
+    const L=id==="devis"?KH.filter(k=>k.histo.dv&&k.histo.dv.n).sort((a,b)=>b.histo.dv.m-a.histo.dv.m):KH.filter(k=>k.histo.st==="perdu"||k.histo.st==="relance").sort((a,b)=>hCA(b,yp)-hCA(a,yp));
+    const tot=L.reduce((s,k)=>s+(id==="devis"?k.histo.dv.m:hCA(k,yp)),0);
+    return card(L.length?'<p class="mb-note" style="margin:0 0 4px">'+eur(tot)+(id==="perdus"?' en '+yp:'')+'</p>'+L.slice(0,8).map(k=>krow(k,id==="devis"?pl(k.histo.dv.n,"devis","devis")+(k.histo.dv.d?' · dernier le '+esc(fday(k.histo.dv.d)):''):'Dernière facture le '+esc(fday(k.histo.last)),'<span class="mb-when num">'+eur(id==="devis"?k.histo.dv.m:hCA(k,yp))+'</span>')).join(""):'<p class="mb-empty">Rien à afficher.</p>',L.length)}
+  if(id==="pipe"){const C=S.cibles,by=STAGES.map(st=>({st,n:C.filter(c=>c.etape===st.k).length})),mx=Math.max(1,...by.map(x=>x.n));
+    const col={a_qualifier:"var(--grey)",cible:"var(--info)",rdv:"var(--warn)",visite:"var(--accent)",opportunite:"var(--opp-open)",gagne:"var(--ok)",sans_suite:"var(--bad)"};
+    return card('<div class="mb-bars">'+by.map(x=>'<div class="mb-bar"><span>'+esc(x.st.l)+'</span><i><b style="width:'+(x.n/mx*100)+'%;background:'+(col[x.st.k]||"var(--accent)")+'"></b></i><b class="num">'+x.n+'</b></div>').join("")+'</div>')}
+  if(id==="visites")return card('<div class="mb-chart">'+chartVisits()+'</div>');
+  if(id==="pac"){const pp=curPlan(),L=S.pac.filter(l=>l.planId===pp.id).sort(byPrio);
+    return card(L.length?L.slice(0,7).map(l=>'<div class="mb-it ro"><span class="prio prio-'+(PCLS[l.prio]||'0')+'">'+(l.prio?'P'+l.prio:'–')+'</span><span class="grow"><b>'+esc(l.element)+'</b><small>'+esc(l.decision||"À décider")+'</small></span></div>').join(""):'<p class="mb-empty">Aucune ligne dans ce plan.</p>',null,'<span class="mb-note" style="margin:0">'+esc(pp.nom||"")+'</span>')}
+  return ""}
+function mbTdb(){const c=mbDashCfg().filter(x=>x.on);
+  return (c.length?c.map(x=>{try{return mbTdbBlock(x.id)}catch(e){return ''}}).join(""):'<p class="mb-empty">Aucun bloc choisi.</p>')+
+    '<button class="btn ghost mb-more" type="button" data-mbdash="1">Choisir les blocs</button>'}
+function mbDashEdit(){const c=mbDashCfg();
+  showModal(mHead("Tableau de bord","Choisir les blocs")+'<div class="db mb-dash">'+
+    '<p class="hint" style="margin:0">Les blocs du tableau de bord du PC. Coche ceux à afficher sur l\'iPhone et range-les avec les flèches.</p>'+
+    c.map((x,i)=>'<div class="mb-dr"><label class="mb-tg grow"><input type="checkbox" data-mbdon="'+x.id+'"'+(x.on?' checked':'')+'> '+esc(DWT[x.id])+'</label>'+
+      '<button type="button" class="mb-ar" data-mbdmv="'+x.id+'" data-dir="-1" aria-label="Monter"'+(i?'':' disabled')+'>'+MI_UP+'</button><button type="button" class="mb-ar dn" data-mbdmv="'+x.id+'" data-dir="1" aria-label="Descendre"'+(i<c.length-1?'':' disabled')+'>'+MI_UP+'</button></div>').join("")+
+  '</div><div class="df"><button class="btn ghost" type="button" data-mbdreset="1">Par défaut</button><span class="grow"></span><button class="btn primary" type="button" data-act="mclose">Terminé</button></div>',"mbdash")}
 
 /* --- Échanges --- */
 function mbSync(P){const U=mbUnsent(P),wait=P.length-U.length,th=thGet();
@@ -357,7 +439,7 @@ function mbSync(P){const U=mbUnsent(P),wait=P.length-U.length,th=thGet();
       '<button class="btn ghost mb-more" type="button" data-mbforce="pc">Version complète</button><p class="mb-note">'+esc(VERSION)+' · CSC</p></section>'}
 
 /* ================= Branchements ================= */
-document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-mbday],[data-mbcal],[data-mblist],[data-mbrs],[data-mbtab],[data-mba],[data-mbk],[data-mbfait],[data-mbedit],[data-mbcrfor],[data-mbcrk],[data-mbnew],[data-mbct],[data-mbctedit],[data-mbkedit],[data-mbknew],[data-mbread],[data-mbset],[data-mbpaste],[data-mbcrsave],[data-mbcrnew],[data-mbkcreate],[data-mbsend],[data-mbmore],[data-mbth],[data-mbforce],[data-mbpk],[data-mbpc],[data-mbgo]");
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-mbdash],[data-mbdmv],[data-mbdreset],[data-mbdvper],[data-mbdvseg],[data-mbday],[data-mbcal],[data-mblist],[data-mbrs],[data-mbtab],[data-mba],[data-mbk],[data-mbfait],[data-mbedit],[data-mbcrfor],[data-mbcrk],[data-mbnew],[data-mbct],[data-mbctedit],[data-mbkedit],[data-mbknew],[data-mbread],[data-mbset],[data-mbpaste],[data-mbcrsave],[data-mbcrnew],[data-mbkcreate],[data-mbsend],[data-mbmore],[data-mbth],[data-mbforce],[data-mbpk],[data-mbpc],[data-mbgo]");
   if(!t)return;const d=t.dataset;
   if(d.mbpc!=null){if(d.mbpc==="open"){mbPcOpen();return}if(d.mbpc==="dir"){mbPickDir();return}
     if(d.mbpc==="allow"){const x=await mbDir(true);mbPcBadge();if(x){await mbIntegrate(false);await mbWriteCopy(false)}mbPcDraw();return}
@@ -369,8 +451,13 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   if(!mbOn())return;
   if(d.mbtab!=null){if(MODAL)closeModal();mbGo(d.mbtab);return}
   if(d.mba!=null){mbSheet(d.mba);return}
+  if(d.mbdash!=null){mbDashEdit();return}
+  if(d.mbdmv!=null){const c=mbDashCfg(),i=c.findIndex(x=>x.id===d.mbdmv),j=i+(+d.dir);if(i>=0&&j>=0&&j<c.length){[c[i],c[j]]=[c[j],c[i]];mbSave();mbDashEdit();mbDraw()}return}
+  if(d.mbdreset!=null){MB.dash=null;mbSave();mbDashEdit();mbDraw();return}
+  if(d.mbdvper!=null){MB.dvPer=d.mbdvper;mbSave();mbDraw();return}
+  if(d.mbdvseg!=null){mbDvSel(d.mbdvseg);return}
   if(d.mbday!=null){const c=mbCal();c.sel=d.mbday;if(c.view==="mois"&&d.mbday.slice(0,7)!==c.ref.slice(0,7))c.ref=d.mbday;mbDraw();return}
-  if(d.mbcal!=null){mbCalNav(d.mbcal);return}
+  if(d.mbcal!=null){if(d.mbtab!=null)MBV.tab=d.mbtab;mbCalNav(d.mbcal);return}
   if(d.mblist!=null){mbList(d.mblist);return}
   if(d.mbrs!=null){rsOpen({id:d.mbrs});return}
   if(d.mbk!=null){if(MODAL)closeModal();mbGo("comptes",d.mbk);return}
@@ -397,7 +484,11 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
     if(f==="kid"){c.aid="";c.ctid="";mbAuto(c)}
     if(f==="aid"&&c.aid){const a=S.actions.find(x=>x.id===c.aid);if(a&&a.contactId&&!c.ctid)c.ctid=a.contactId}
     mbCrKeep();mbDraw();return}});
-let MB_IT=0,MB_TX=null;
+let MB_IT=0,MB_TX=null,MB_PD=false;
+const mbSegAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest("#mbDv .mb-sg"):null};
+document.addEventListener("pointerdown",e=>{const g=e.target.closest&&e.target.closest("#mbDv");if(!g)return;MB_PD=true;const sg=mbSegAt(e.clientX,e.clientY);if(sg)mbDvSel(sg.dataset.seg)});
+document.addEventListener("pointermove",e=>{if(!MB_PD)return;const sg=mbSegAt(e.clientX,e.clientY);if(sg)mbDvSel(sg.dataset.seg)});
+document.addEventListener("pointerup",()=>{MB_PD=false});document.addEventListener("pointercancel",()=>{MB_PD=false});
 document.addEventListener("touchstart",e=>{const g=e.target.closest&&e.target.closest("#mbCalG");MB_TX=g&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
 document.addEventListener("touchend",e=>{if(!MB_TX)return;const t=e.changedTouches[0],dx=t.clientX-MB_TX.x,dy=t.clientY-MB_TX.y;MB_TX=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)mbCalNav(dx<0?"next":"prev")},{passive:true});
 document.addEventListener("input",e=>{const t=e.target;if(!t||!t.id)return;
@@ -407,6 +498,7 @@ document.addEventListener("input",e=>{const t=e.target;if(!t||!t.id)return;
   if(t.id==="mbcrK"){c.kq=t.value;mbCrKeep();clearTimeout(MB_IT);MB_IT=setTimeout(mbCrSugg,150);return}
   const F={mbcrD:"date",mbcrO:"objet",mbcrSD:"sud",mbcrSO:"suo"}[t.id];if(F){c[F]=t.value;mbCrKeep()}});
 document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset)return;
+  if(t.dataset.mbdon!=null){const x=mbDashCfg().find(y=>y.id===t.dataset.mbdon);if(x){x.on=t.checked;mbSave();mbDraw()}return}
   if(t.dataset.mbcopy!=null){mbPickCopy(t.files&&t.files[0]);t.value="";return}
   if(t.dataset.mbpc==="file"){mbFileIn(t.files&&t.files[0]);t.value="";return}});
 window.matchMedia("(max-width:700px)").addEventListener("change",()=>{mbDraw();if(!mbOn())render()});
