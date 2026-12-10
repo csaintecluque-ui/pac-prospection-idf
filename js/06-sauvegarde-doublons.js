@@ -14,7 +14,7 @@ async function restore(text){
     up("comptes",j.comptes,knorm);up("contacts",j.contacts,ctnorm);up("actions",j.actions,anorm);up("cibles",j.cibles,norm);up("mailing",j.mailing,mnorm);up("devis",j.devis,dvnorm);up("reunions",j.reunions,rsnorm);up("liens",j.liens,lnorm);up("swot",j.swot,swnorm);
     (j.plans||[]).forEach(p=>{if(!S.plans.some(x=>x.id===p.id))S.plans.push(p)});up("pac",j.pac,pnorm);
     if(j.settings)S.settings=Object.assign({},j.settings,{lastBackup:S.settings.lastBackup||j.settings.lastBackup,migrationV3:S.settings.migrationV3});
-    bump();ensurePlans();repairLinks()}
+    bump();ensurePlans();repairLinks();delete S.settings.upgDvClients;upgrade364()}
   else{
     /* Sauvegarde de la V2 : chaque fiche est rattachée à son compte, ses visites et échanges deviennent des actions */
     if(j.settings){const keep={lastBackup:S.settings.lastBackup,migrationV3:S.settings.migrationV3,planCourant:S.settings.planCourant};S.settings=Object.assign({objectif:8},S.settings,j.settings,keep)}

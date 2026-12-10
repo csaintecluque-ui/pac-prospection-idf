@@ -203,7 +203,7 @@ async function histoApply(){const H=HIMP;if(!H)return;const btn=$("#hiGo");btn.d
   if(H.types&&H.types.length)S.settings.mailTypes=H.types;
   const np=ensureFamilyPlans();
   S.settings.histoImport={le:now(),fichier:H.fname,clients:done.size,pieces:H.pieces.length};
-  grpAfterImport(k0);bump();lsSave();HIMP=null;closeDrawer();UI.kv.v="tous";uiSave();showTab("comptes");
+  grpAfterImport(k0);bump();lsSave();HIMP=null;closeDrawer();UI.kv.v="tous";UI.kv.vq="";uiSave();showTab("comptes");
   toast(pl(nNew,"compte créé","comptes créés")+" · "+pl(nUpd,"compte complété","comptes complétés")+" · "+pl(S.contacts.length-c0,"contact ajouté","contacts ajoutés")+(nSkip?" · "+nSkip+" ignorés (typologies décochées)":"")+(np?" · "+pl(np,"PAC")+" par famille":""))}
 
 /* Antécédents dans la fiche compte */
@@ -248,7 +248,7 @@ function applyState(r){
 async function loadState(){
   let idbOK=true,st;
   try{st=await appGet("state")}catch(e){idbOK=false}
-  if(idbOK&&st&&st.schema===SCHEMA){applyState(st);STORE="idb";ensurePlans();repairLinks();if(upgrade31())lsSave();persistReq();return {}}
+  if(idbOK&&st&&st.schema===SCHEMA){applyState(st);STORE="idb";ensurePlans();repairLinks();if(upgrade31()|upgrade364())lsSave();persistReq();return {}}
   const r=lsLoad();
   if(r.blocked&&!idbOK)return r;
   if(r.corrupt)return r;

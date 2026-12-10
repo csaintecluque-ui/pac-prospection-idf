@@ -29,7 +29,7 @@ document.addEventListener("click",async e=>{
   if(d.act==="kmergego"){kMergeGo();return}
   if(d.act==="kmergeto"){kMergeGo(d.to);return}
   /* Navigation */
-  if(d.famgo!=null){UI.kv.fam=d.famgo;UI.kv.v=d.kvset||"tous";UI.kv.lim=150;uiSave();closeModal();showTab("comptes");return}
+  if(d.famgo!=null){UI.kv.fam=d.famgo;UI.kv.v=d.kvset||"tous";UI.kv.vq="";UI.kv.lim=150;uiSave();closeModal();showTab("comptes");return}
   if(d.hisf!=null){UI.hisF=d.hisf;UI.hisAll=false;loadHisto(S.kid);return}
   if(d.act==="hisall"){UI.hisAll=true;loadHisto(S.kid);return}
   if(d.act==="pfam"){const n=ensureFamilyPlans(true);const f=S.plans.find(p=>p.famille);if(f)S.settings.planCourant=f.id;commit();toast(n?pl(n,"plan")+" créé"+(n>1?"s":"")+" : un par famille de clients":"Les plans par famille existent déjà");return}
@@ -69,7 +69,7 @@ document.addEventListener("click",async e=>{
   if(d.act==="backup"){await doBackup();return}
   if(d.act==="export"){exportMenu();return}
   /* Comptes */
-  if(d.kv){UI.kv.v=d.kv;UI.kv.lim=150;uiSave();render();return}
+  if(d.kv){UI.kv.v=d.kv;UI.kv.vq="";UI.kv.lim=150;uiSave();render();return}
   if(d.act==="kmore"){UI.kv.lim+=150;render();return}
   if(d.act==="kimport"){histoMenu();return}
   if(t.matches("tr[data-kid]")){showTab("compte",d.kid);return}
@@ -193,7 +193,10 @@ document.addEventListener("input",e=>{const t=e.target;
   if(t.id==="cg-name"){cgHint();return}
   if(t.id==="am-k"){renderKc();return}
   if(t.id==="agQ"){UI.ag.q=t.value;UI.ag.lim=250;clearTimeout(qT);qT=setTimeout(()=>keepFocus("agQ",render),180);return}
-  if(t.id==="kQ"){UI.kv.q=t.value;UI.kv.lim=150;clearTimeout(qT);qT=setTimeout(()=>keepFocus("kQ",render),200);return}
+  /* V3.64 · Une recherche porte sur tous les comptes : on passe sur « Tous », et on revient à l'onglet d'avant quand la recherche est effacée */
+  if(t.id==="kQ"){const was=!!String(UI.kv.q||"").trim(),is=!!t.value.trim();UI.kv.q=t.value;UI.kv.lim=150;
+    if(is&&!was&&UI.kv.v!=="tous"){UI.kv.vq=UI.kv.v;UI.kv.v="tous"}else if(!is&&was&&UI.kv.vq){UI.kv.v=UI.kv.vq;UI.kv.vq=""}
+    clearTimeout(qT);qT=setTimeout(()=>keepFocus("kQ",render),200);return}
 });
 document.addEventListener("keydown",e=>{
   if(e.target&&e.target.id==="am-k"&&kcKey(e))return;

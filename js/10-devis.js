@@ -38,6 +38,12 @@ const dvOf=kid=>S.devis.filter(d=>d.compteId===kid).sort(dvSortD);
 const dvAge=d=>d.date?Math.max(0,Math.round((Date.parse(todayISO())-Date.parse(d.date))/864e5)):null;
 const dvRel=d=>{const due=dvRelDue(d);return !!due&&due<=todayISO()};
 const dvToDo=d=>d.statut==="accepte"&&dvSum(d).nf<d.lignes.length;
+/* V3.64 · Un devis accepté fait du compte un client : Prospect → Client existant. Un prescripteur reste prescripteur. Renvoie le compte s'il a changé. */
+function dvClient(d){if(!d||d.statut!=="accepte")return null;const k=kOf(d.compteId);if(!k||k.type!=="Prospect")return null;
+  k.type="Client existant";k.majLe=now();bump();return k}
+/* Rattrapage, une seule fois : les comptes encore Prospect alors qu'un de leurs devis est déjà accepté */
+function upgrade364(){if(S.settings.upgDvClients)return false;const n=new Set();S.devis.forEach(d=>{const k=dvClient(d);if(k)n.add(k.id)});
+  S.settings.upgDvClients={le:now(),n:n.size};if(n.size)setTimeout(()=>toast(pl(n.size,"compte passé","comptes passés")+" de Prospect à Client existant : leurs devis sont acceptés."),900);return true}
 const dvAvTag=d=>d.avoir?'<span class="dv-av" title="'+esc("Avoir émis"+(d.avoir.le?" le "+fdate(d.avoir.le):"")+" : "+eur(d.avoir.m)+(d.avoir.pieces&&d.avoir.pieces.length?" ("+d.avoir.pieces.join(", ")+")":"")+". Le devis reste compté comme accepté.")+'">Avoir '+eur(d.avoir.m)+'</span>':'';
 const dvPill=d=>'<span class="pill dvs-'+d.statut+'">'+esc(DVL[d.statut])+'</span>'+dvAvTag(d);
 const dvTotCls=s=>s.estN?" est":s.nbD?" def":"";
@@ -88,7 +94,7 @@ function dvFusion(){let n=0;
     k.notes=[...new Set(s.flatMap(d=>String(d.notes||"").split(" · ")).map(x=>x.trim()).filter(Boolean))].join(" · ");
     if(!k.avoir){const a=o.find(d=>d.avoir);if(a)k.avoir=a.avoir}
     ["contactId","apporteur","objet"].forEach(f=>{if(!k[f]){const x=o.find(d=>d[f]);if(x)k[f]=x[f]}});
-    put("devis",k);o.forEach(d=>drop("devis",d.id));n+=o.length});
+    put("devis",k);dvClient(k);o.forEach(d=>drop("devis",d.id));n+=o.length});
   DVUI.vs=DVUI.vs.filter(x=>x!=="doublon");dvUiSave();commit();toast(n?pl(n,"devis en double fusionné","devis en double fusionnés"):"Aucun devis en double")}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest('button[data-act="dvfus"]');if(!t)return;
   if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Confirmer la fusion";return}dvFusion()});
@@ -345,8 +351,8 @@ function dvSave(){dvRead();const d=DV;
   d.compteId=k.id;if(!d.date)d.date=todayISO();if(d._imp)dvImpContact(d,k);
   d.lignes.forEach(l=>{if(!l.presta)l.presta="Prestation";if(!l.pOn){l.nb="";l.pu="";l.def=false}if(!l.faite)l.faiteLe="";else if(!l.faiteLe)l.faiteLe=todayISO()});
   const o=Object.assign({},d);delete o._k;delete o._imp;delete o._upd;delete o._prescTxt;put("devis",o);
-  const wasNew=dvNew,s=dvSum(o);closeModal();commit();
-  toast((wasNew?"Devis créé":"Devis enregistré")+" · "+k.nom+" · "+eur(s.tot)+" HT"+(s.estN?" (prélèvements estimatifs)":"")+(created?" · compte créé":""));
+  const cl=!!dvClient(o),wasNew=dvNew,s=dvSum(o);closeModal();commit();
+  toast((wasNew?"Devis créé":"Devis enregistré")+" · "+k.nom+" · "+eur(s.tot)+" HT"+(s.estN?" (prélèvements estimatifs)":"")+(created?" · compte créé":"")+(cl?" · compte passé en client existant":""));
   return {k,o}}
 function dvDelete(btn){if(!dvDelA){dvDelA=true;btn.classList.add("armed");btn.textContent="Confirmer la suppression";return}
   drop("devis",DV.id);closeModal();commit();toast("Devis supprimé")}
@@ -547,13 +553,13 @@ async function dvImport(files){files=[...(files||[])];if(!files.length)return;
     if(DV&&MODAL==="devis"&&dvNew){dvRead();const keep={id:DV.id,creeLe:DV.creeLe},typed=DV._k;const nd=dvFromImport(r,files[0].name);DV=Object.assign(nd,keep);if(!nd.compteId&&typed&&!r.client)DV._k=typed;DVCAT=false;dvDraw(true)}
     else{if(MODAL)closeModal();DV=dvFromImport(r,files[0].name);dvNew=true;dvDelA=false;DVCAT=false;dvDraw(true)}
     toast("Devis lu : vérifiez puis Enregistrer.");return}
-  let n=0,dup=0,err=0,nk=0;const seen=new Set(),k0=grpIds();
+  let n=0,dup=0,err=0,nk=0,ncl=0;const seen=new Set(),k0=grpIds();
   for(const f of files){let r;try{r=await dvReadFile(f)}catch(e){err++;continue}
     const key=nh(r.numero);if(key&&(seen.has(key)||S.devis.some(d=>nh(d.numero)===key))){dup++;continue}if(key)seen.add(key);
     if(!r.lignes.length){err++;continue}
     const d=dvFromImport(r,f.name);const k=dvImpCompte(d);if(d._imp.match==="nouveau")nk++;d.compteId=k.id;dvImpContact(d,k);
-    const o=Object.assign({},d);delete o._k;delete o._imp;put("devis",o);n++}
-  grpAfterImport(k0);commit();toast(pl(n,"devis importé","devis importés")+(dup?" · "+dup+" déjà suivi"+(dup>1?"s":"")+" (ignoré"+(dup>1?"s":"")+")":"")+(nk?" · "+pl(nk,"compte créé","comptes créés"):"")+(err?" · "+err+" illisible"+(err>1?"s":""):""))}
+    const o=Object.assign({},d);delete o._k;delete o._imp;put("devis",o);if(dvClient(o))ncl++;n++}
+  grpAfterImport(k0);commit();toast(pl(n,"devis importé","devis importés")+(dup?" · "+dup+" déjà suivi"+(dup>1?"s":"")+" (ignoré"+(dup>1?"s":"")+")":"")+(nk?" · "+pl(nk,"compte créé","comptes créés"):"")+(ncl?" · "+pl(ncl,"compte passé","comptes passés")+" en client existant":"")+(err?" · "+err+" illisible"+(err>1?"s":""):""))}
 function dvImpCompte(d){let k=findCompte(d._k)||kOf(d.compteId);if(!k){const i=d._imp&&d._imp.init||{origine:"devis"};k=ensureCompte(d._k,i)}return k}
 function dvImpContact(d,k){const c=d._imp&&d._imp.ct;if(!c||!(c.nom||c.mail))return;if(d.contactId&&ctById(d.contactId))return;const ct=ensureContact(k.id,c);d.contactId=ct.id}
 /* Mise à jour d'un devis déjà suivi depuis le fichier : statut, réalisations et nombres définitifs conservés */
@@ -688,15 +694,15 @@ function dvxSumHTML(){const X=DVX;if(!X.sel.size)return '<div class="empty" styl
    (P.av?'<li><b>'+pl(P.av,"affaire avec avoir","affaires avec avoir")+'</b> : gardée'+(P.av>1?'s':'')+' en gagné au montant du devis, et signalée'+(P.av>1?'s':'')+' « Avoir »</li>':'')+'</ul>'+
    '<p class="hint" style="margin:0">Sans doublon : un n° de devis, de commande ou de facture déjà suivi met à jour le devis existant. Le détail des prestations n\'est pas dans l\'export : chaque devis porte son montant global, et vous pouvez ensuite importer le devis Word pour le détailler.</p>'}
 function dvxGo(){const X=DVX,P=dvxPlan(X.groups,[...X.sel]),k0=grpIds();S.settings.dvApporteurs=[...X.sel];
-  let nk=0;const KI=dvxIndex(),QI=[],QK=[];
+  let nk=0,ncl=0;const KI=dvxIndex(),QI=[],QK=[];
+  /* Devis accepté : un compte Prospect passe en Client existant ; un prescripteur reste prescripteur (V3.64) */
   P.add.forEach(({g})=>{let k=KI.get(dvxKey(g.tiers));if(!k){k=ensureCompte(g.tiers||"Client sans nom",{type:g.st==="accepte"?"Client existant":"Prospect",ville:g.ville,cp:/^\d{5}$/.test(g.cp)?g.cp:"",dept:cpDept(g.cp),origine:"devis excel"});QK.push(k.nom);KI.set(dvxKey(k.nom),k);nk++}
-    else if(g.st==="accepte"&&(TYPE_RANK[k.type]||0)<TYPE_RANK["Client existant"])k.type="Client existant";
-    const o=dvxNew(g,k);put("devis",o);QI.push({id:o.id,n:1,e:qnDiff(null,o,true)})});
-  P.upd.forEach(({d,g})=>{const o=dvxMerge(clone(d),g),e=qnDiff(dvnorm(clone(d)),o,false);put("devis",o);if(e.length)QI.push({id:o.id,e})});
-  P.link.forEach(({d,g})=>{const c=dvxMerge(clone(d),g);c.notes=[c.notes,"Commande "+g.key+" rattachée (même client, même montant)"].filter(Boolean).join(" · ");const e=qnDiff(dvnorm(clone(d)),c,false);put("devis",c);if(e.length)QI.push({id:c.id,e})});
+    const o=dvxNew(g,k);put("devis",o);if(dvClient(o))ncl++;QI.push({id:o.id,n:1,e:qnDiff(null,o,true)})});
+  P.upd.forEach(({d,g})=>{const o=dvxMerge(clone(d),g),e=qnDiff(dvnorm(clone(d)),o,false);put("devis",o);if(dvClient(o))ncl++;if(e.length)QI.push({id:o.id,e})});
+  P.link.forEach(({d,g})=>{const c=dvxMerge(clone(d),g);c.notes=[c.notes,"Commande "+g.key+" rattachée (même client, même montant)"].filter(Boolean).join(" · ");const e=qnDiff(dvnorm(clone(d)),c,false);put("devis",c);if(dvClient(c))ncl++;if(e.length)QI.push({id:c.id,e})});
   qnRecord(X.file,QI,QK);
   closeModal();DVX=null;grpAfterImport(k0);commit();if(S.tab!=="devis")showTab("devis");setTimeout(qnOpen,50);
-  toast("Intégré : "+[pl(P.add.length,"devis créé","devis créés"),pl(P.upd.length,"mis à jour","mis à jour"),P.link.length?pl(P.link.length,"rattaché","rattachés")+" à sa commande":"",nk?pl(nk,"compte créé","comptes créés"):""].filter(Boolean).join(" · "))}
+  toast("Intégré : "+[pl(P.add.length,"devis créé","devis créés"),pl(P.upd.length,"mis à jour","mis à jour"),P.link.length?pl(P.link.length,"rattaché","rattachés")+" à sa commande":"",nk?pl(nk,"compte créé","comptes créés"):"",ncl?pl(ncl,"compte passé","comptes passés")+" en client existant":""].filter(Boolean).join(" · "))}
 document.addEventListener("change",e=>{const t=e.target;if(!DVX||MODAL!=="dvx"||!t.dataset||t.dataset.dvxa==null)return;const a=t.dataset.dvxa;t.checked?DVX.sel.add(a):DVX.sel.delete(a);
   const lb=t.closest(".dvx-a");if(lb)lb.classList.toggle("on",t.checked);const s=$("#dvxSum");if(s)s.innerHTML=dvxSumHTML();const b=document.querySelector('#modal [data-act="dvxgo"]');if(b)b.disabled=!DVX.sel.size});
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="dvxQ"&&DVX){DVX.q=e.target.value;keepFocus("dvxQ",dvxDraw)}});
