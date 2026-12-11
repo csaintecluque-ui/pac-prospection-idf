@@ -30,7 +30,7 @@ function olItems(){const t=todayISO(),L=[];
       titre:obj+(k&&!obj.includes(k.nom)?" · "+k.nom:""),
       lieu:a.lieu||(a.type==="visite"&&k?[k.adresse,[k.cp,k.ville].filter(Boolean).join(" ")].filter(Boolean).join(", "):""),
       desc:[ALBL[a.type]||"",k?"Compte : "+k.nom:"",ct?"Contact : "+[ct.nom,ct.fonction,ct.tel,ct.mail].filter(Boolean).join(" · "):"",a.accompagnant?"Avec : "+a.accompagnant:"",a.details||""].filter(Boolean).join("\n")})});
-  if(olOn("reunion"))S.reunions.forEach(r=>{if(!isOpen(r)||!r.date||r.date<t)return;
+  if(olOn("reunion"))S.reunions.forEach(r=>{if(!isOpen(r)||isOl(r)||!r.date||r.date<t)return;
     L.push({key:"r:"+r.id,g:"reunion",date:r.date,heure:olHM(r.heure),dur:60,titre:rsTitle(r),lieu:r.agence||"",
       desc:[RTL[r.type]||"Réunion",r.participants?"Participants : "+r.participants:"",r.points||""].filter(Boolean).join("\n")})});
   if(olOn("relance"))S.devis.forEach(d=>{const due=dvRelDue(d);if(!due||due<t)return;const k=kOf(d.compteId),n=(d.relances||[]).length,ct=ctById(d.contactId);

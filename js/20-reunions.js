@@ -32,7 +32,7 @@ const rsAgences=()=>[...new Set([...S.reunions.map(r=>r.agence),...S.comptes.map
 const rsLastType=()=>{const r=S.reunions.slice().sort(aSortDesc)[0];return r?r.type:"cafe"};
 const RSST=[["afaire","Planifiée"],["fait","Tenue"],["annule","Annulée"]];
 const rsStLbl=r=>r.statut==="afaire"?"Planifiée":r.statut==="annule"?"Annulée":"Tenue";
-const rsStTone=r=>r.statut==="afaire"?((r.date&&r.date<todayISO())?"bad":"warn"):r.statut==="fait"?"ok":"grey";
+const rsStTone=r=>r.statut==="afaire"?((isOpen(r)&&r.date&&r.date<todayISO())?"bad":"warn"):r.statut==="fait"?"ok":"grey";
 /* Points d'agenda (actions) proposés pour relier la réunion : autour de sa date, plus celui déjà relié */
 const rsActLbl=a=>{const k=kOf(a.compteId);return [a.date?fday(a.date):"Sans date",a.heure?a.heure.replace(":","h"):"",ESHORT[a.type]||ALBL[a.type]||a.type,a.objet||"",k?k.nom:""].filter(Boolean).join(" · ")};
 function rsActOpts(r){const d=r.date||todayISO(),lo=addD(d,-21),hi=addD(d,21);
@@ -91,6 +91,8 @@ async function rsSave(){rsRead();const r=RS;if(!r)return;
   r.affaires.forEach(a=>{const k=a.compte?findCompte(a.compte):null;a.compteId=k?k.id:"";if(k)a.compte=k.nom});
   if(r.statut==="fait"&&!r.points&&!r.decisions&&!r.affaires.length){toast("Le compte rendu est vide : notez les points abordés ou une affaire, ou laissez la réunion planifiée.");const f=$("#rs-pts");if(f)f.focus({preventScroll:true});if(!RS.affaires.length){RS.affaires=[rsAff()];rsAffRedraw()}return}
   if(!r.date)r.date=todayISO();
+  /* V3.65 · Créneau Outlook complété (vrai compte rendu, affaire, décisions, participants) : il devient une réunion normale */
+  if(isOl(r)&&(r.decisions||r.affaires.length||String(r.participants||"").trim()||(r.points&&!/^Créneau Outlook [^\n]*\.$/.test(r.points.trim()))))delete r.src;
   /* Compte rendu d'un point d'agenda : le point passe en fait */
   const la=r.statut==="fait"&&r.actionId?S.actions.find(a=>a.id===r.actionId):null,doneA=!!(la&&isOpen(la));
   if(doneA){la.statut="fait";la.faitLe=todayISO();if(!la.date||la.date>todayISO())la.date=r.date;la.majLe=now();restage(la.compteId)}
@@ -148,14 +150,14 @@ function rsCard(r,q){const A=r.affaires,ks=[...new Set(A.map(rsK).filter(Boolean
     ((A.length||ks.length)?'<div class="sub rs-cs">'+(A.length?'<span>'+pl(A.length,"affaire évoquée","affaires évoquées")+'</span>':'')+ks.slice(0,4).map(k=>'<button type="button" class="lk" data-kopen="'+esc(k.id)+'">'+esc(k.nom)+'</button>').join("")+(ks.length>4?'<span>+'+(ks.length-4)+'</span>':'')+'</div>':'')+
     (r.participants?'<div class="sub">'+esc(r.participants.replace(/\s*\n\s*/g," · "))+'</div>':'')+'</div>'}
 /* ---------- Agenda : réunions planifiées ou tenues, à côté des actions ---------- */
-function rsTItem(r,o){o=o||{};const late=r.statut==="afaire"&&r.date&&r.date<todayISO(),done=r.statut==="fait";
+function rsTItem(r,o){o=o||{};const late=isOpen(r)&&r.date&&r.date<todayISO(),done=r.statut==="fait";
   return '<div class="ti'+(r.statut!=="afaire"?' done':'')+'" data-rid="'+esc(r.id)+'"><button type="button" class="ck'+(done?' on':'')+'" data-rsdone="'+esc(r.id)+'" title="'+(done?"Lire le compte rendu":"Réunion tenue : rédiger le compte rendu")+'" aria-label="'+(done?"Lire le compte rendu":"Réunion tenue, rédiger le compte rendu")+' : '+esc(rsTitle(r))+'">'+(done?I_CHECK:'')+'</button>'+
    '<span class="eic eic-rs" title="Réunion">'+I_RS+'</span>'+
    '<div style="min-width:0"><div class="o">'+esc(rsTitle(r))+'</div><div class="m">'+esc([RTL[r.type],r.agence,r.statut==="annule"?"annulée":""].filter(Boolean).join(" · "))+'</div></div>'+
    '<div class="dt'+(late?' late':'')+'">'+esc(o.full?(r.date?fday(r.date)+(r.heure?" · "+r.heure.replace(":","h"):""):"Sans date"):whenLbl(r))+'</div></div>'}
 function rsEvBtn(r,withK){const late=r.statut==="afaire"&&r.date<todayISO();
   return '<button type="button" class="ev k-reunion'+(r.statut==="fait"?' done':'')+(late?' late':'')+'" data-rid="'+esc(r.id)+'" title="'+esc("Réunion · "+rsTitle(r)+(r.agence?" · "+r.agence:"")+" · "+rsStLbl(r))+'">'+(r.heure?'<span class="t">'+esc(r.heure.replace(":","h"))+'</span>':'')+'<span class="o">'+esc(rsTitle(r))+'</span>'+(withK&&r.agence?'<span class="k">'+esc(r.agence)+'</span>':'')+'</button>'}
-function rsAgRow(r){const t=todayISO(),late=r.statut==="afaire"&&r.date&&r.date<t,done=r.statut==="fait",la=r.actionId?S.actions.find(a=>a.id===r.actionId):null,lk=la?kOf(la.compteId):null;
+function rsAgRow(r){const t=todayISO(),late=isOpen(r)&&r.date&&r.date<t,done=r.statut==="fait",la=r.actionId?S.actions.find(a=>a.id===r.actionId):null,lk=la?kOf(la.compteId):null;
   return '<tr data-rid="'+esc(r.id)+'"><td><button type="button" class="ck'+(done?' on':'')+'" data-rsdone="'+esc(r.id)+'" aria-label="'+(done?"Lire le compte rendu":"Réunion tenue : rédiger le compte rendu")+'">'+(done?I_CHECK:'')+'</button></td>'+
     '<td class="num'+(late?' late':'')+'" style="white-space:nowrap">'+(r.date?esc(fday(r.date))+(r.date.slice(0,4)!==t.slice(0,4)?' '+r.date.slice(0,4):''):'<span class="sub">—</span>')+(r.heure?'<div class="sub">'+esc(r.heure.replace(":","h"))+'</div>':'')+'</td>'+
     '<td><span class="eic eic-rs" style="vertical-align:middle">'+I_RS+'</span> <span class="sub">Réunion</span></td>'+

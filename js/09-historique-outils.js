@@ -23,9 +23,9 @@ const FNOM=Object.fromEntries(FAMILLES.map(f=>[f[0],f[1]]));
 const SEG2FAM={"Industriel":"F4","Logistique / entrepôts":"F4","Tertiaire / bureaux":"F4","Bailleur social":"F3","Foncière / investisseur":"F1","Promoteur":"F6","Syndic / administrateur de biens":"F1","Property / facility management":"F1","Collectivité / établissement public":"F2","Maîtrise d'œuvre / architecte / BET":"F1","Entreprise de travaux (prescripteur)":"F6","Expert d'assurance / après sinistre":"F1"};
 const FAM_BY_TYPO={};FAMILLES.forEach(([c,,t])=>t.forEach(x=>{FAM_BY_TYPO[nh(x)]=c}));
 function famOf(k){if(!k)return "";if(k.famille&&FNOM[k.famille])return k.famille;return famAuto(k)}
-/* Famille déduite (typologie, liste de mailing, segment), utilisée tant qu'aucune famille n'est choisie sur le compte */
+/* Famille déduite (typologie, ancienne liste clients, segment), utilisée tant qu'aucune famille n'est choisie sur le compte */
 function famAuto(k){if(!k)return "";const t=FAM_BY_TYPO[nh(k.typologie)];if(t)return t;
-  const ml=mlOf(k.id).find(m=>m.famille);if(ml){const f=FAMILLES.find(x=>nh(x[1])===nh(ml.famille));if(f)return f[0]}
+  const lf=k.antListe&&k.antListe.famille;if(lf){const f=FAMILLES.find(x=>nh(x[1])===nh(lf));if(f)return f[0]}
   return SEG2FAM[k.segment]||""}
 
 /* Pièces : étapes du logiciel de facturation */
@@ -49,16 +49,6 @@ function hSum(P){const Y=new Date().getFullYear(),y1=String(Y),y0=String(Y-1),an
   return {ans,first,last,lastP,dv:{n:dv.n,m:r2(dv.m),d:dv.d},co:{n:co.n,m:r2(co.m)},st,villes:Object.entries(vc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]),dept:(Object.entries(dc).sort((a,b)=>b[1]-a[1])[0]||[""])[0],nb:P.length,y0,y1}}
 const hCA=(k,y)=>{const h=k&&k.histo;if(!h)return 0;const a=h.ans[y||h.y1];return a?a.ca:0};
 
-/* ---------- Mailing : un mail coché « envoyé » = un compte client + une action Mail dans son historique ---------- */
-function syncMailAction(m){
-  const ex=S.actions.find(a=>a.mailingId===m.id);
-  if(!m.envoye){if(ex&&ex.origine==="mailing"){S.actions=S.actions.filter(a=>a!==ex);bump()}return}
-  /* Une liste importée ne contient que des clients facturés ; une liste créée depuis Registre (origine « selection ») garde le type du compte */
-  absorbMailing(m);const k=kOf(m.compteId);if(k&&k.type!=="Client existant"&&m.origine!=="selection"){k.type="Client existant";k.majLe=now()}
-  const t=mTpl(m),ob="Mailing « "+(m.liste||"clients")+" »"+(t&&t.objet?" : "+t.objet:"");
-  if(ex){ex.date=m.dateEnvoi||ex.date;ex.contactId=m.contactId||ex.contactId;ex.compteId=m.compteId;ex.details=m.commentaire||"";ex.majLe=now()}
-  else S.actions.push(anorm({id:uid(),compteId:m.compteId,contactId:m.contactId||"",type:"mail",date:m.dateEnvoi||todayISO(),statut:"fait",resultat:"Envoyé",objet:ob,details:m.commentaire||"",faitLe:m.dateEnvoi||todayISO(),mailingId:m.id,origine:"mailing",creeLe:now(),majLe:now()}));
-  bump()}
 
 /* ---------- PAC : un plan par famille de clients ---------- */
 function famLines(code){const Y=new Date().getFullYear(),y0=Y-1,y1=Y,fam=FNOM[code]||"",low=fam.charAt(0).toLowerCase()+fam.slice(1);
@@ -108,7 +98,7 @@ function famStats(code){const K=S.comptes.filter(k=>famOf(k)===code),ids=new Set
   const o={k:K.length,ctr:0,ca0:0,ca1:0,n0:0,n1:0,perdus:0,caPerdu:0,dvN:0,dvM:0,histo:0};
   K.forEach(k=>{if(k.contrat)o.ctr++;const h=k.histo;if(!h)return;o.histo++;const a0=h.ans[y0]||{},a1=h.ans[y1]||{};if(a0.nf){o.ca0+=a0.ca;o.n0++}if(a1.nf){o.ca1+=a1.ca;o.n1++}
     if(h.st==="perdu"||h.st==="relance"){o.perdus++;o.caPerdu+=a0.ca||0}o.dvN+=h.dv.n;o.dvM+=h.dv.m});
-  const ML=S.mailing.filter(m=>ids.has(m.compteId));o.ml=ML.length;o.sent=ML.filter(m=>m.envoye).length;o.rel=relancesDues().filter(m=>ids.has(m.compteId)).length;
+  o.sent=S.actions.filter(a=>ids.has(a.compteId)&&a.type==="mail"&&a.statut==="fait").length;
   const A=S.actions.filter(a=>ids.has(a.compteId)&&a.origine!=="mailing");o.rdv=A.filter(a=>isRdv(a.type)&&a.statut==="fait").length;o.appels=A.filter(a=>a.type==="appel"&&a.statut==="fait").length;o.open=A.filter(isOpen).length;
   const C=S.cibles.filter(c=>ids.has(c.compteId)&&c.opp.creee);o.opps=C.length;o.oppM=C.reduce((s,c)=>s+(Number(c.opp.montant)||0),0);o.y0=y0;o.y1=y1;return o}
 function famPanel(code){const s=famStats(code),t=(l,v,d,act)=>'<button type="button" class="kpi click"'+(act||"")+'><span class="lbl">'+l+'</span><span class="v">'+v+'</span><span class="d">'+d+'</span></button>';
@@ -117,7 +107,7 @@ function famPanel(code){const s=famStats(code),t=(l,v,d,act)=>'<button type="but
    t("CA facturé "+s.y1+" à date",eur(s.ca1),pl(s.n1,"client facturé","clients facturés"),' data-famgo="'+code+'"')+
    t("Clients perdus",s.perdus,eur(s.caPerdu)+" facturés en "+s.y0,' data-famgo="'+code+'" data-kvset="perdus"')+
    t("Devis en attente",s.dvN,eur(s.dvM)+" sur 12 mois",' data-famgo="'+code+'" data-kvset="devis"')+
-   t("Actions",s.sent+" / "+s.ml,"mails envoyés · "+pl(s.rdv,"RDV")+" · "+pl(s.appels,"appel")+" · "+s.open+" à faire",' data-famgo="'+code+'"')+'</div>'+
+   t("Actions",s.sent+s.rdv+s.appels,pl(s.sent,"mail envoyé","mails envoyés")+" · "+pl(s.rdv,"RDV")+" · "+pl(s.appels,"appel")+" · "+s.open+" à faire",' data-famgo="'+code+'"')+'</div>'+
    (s.histo?'':'<div class="notice">Les chiffres de facturation apparaîtront après l\'import de l\'historique clients (Comptes › Importer › Historique clients).</div>')}
 
 /* ---------- Import de l'historique clients (export de facturation) ---------- */
@@ -136,7 +126,7 @@ async function parseHisto(file){const book=await openBook(file);const out={piece
         out.pieces.push({t,d:toISO(g(R,iD)),e,m:Number(toNum(g(R,iM)))||0,v:s(R,iV),cp:s(R,iCP),n:s(R,iN),a:s(R,iA),ap:s(R,iAp).replace(/^-$/,""),ag:s(R,iAg),c:s(R,iC)||s(R,iCt).replace(/\S+@\S+/,"").replace(/^[.\s]+$/,"").trim(),te:s(R,iTe)});n++}
       out.sheets.push([sh.name,"pièces",n]);continue}
     if(H.includes("compte nom exact")){const i=col("compte nom exact");let n=0;for(let r=h+1;r<rows.length;r++){const v=s(rows[r]||[],i);if(v){out.contrats.add(nh(v));n++}}out.sheets.push([sh.name,"contrats cadres",n]);continue}
-    if(!H.includes("client tiers")){const t=mParseTypes(rows);if(t){out.types=t;out.sheets.push([sh.name,"mails types",t.length])}continue}
+    if(!H.includes("client tiers"))continue;
     const iT=col("client tiers"),iTy=col("typologie"),iSt=col("sous typologie"),iF=col("fiabilite"),iAg=col("agence principale"),iAp=col("apporteur d affaire principal","apporteur principal"),
       iCP=col("contact principal"),iMP=col("e mail contact principal"),iC=col("contact"),iMl=col("e mail"),iNF=col("nb factures"),iCA=col("ca ht 2026","ca ht facture 2026"),iDF=col("derniere facture"),iPr=col("prenom"),iNo=col("nom");
     let n=0;for(let r=h+1;r<rows.length;r++){const R=rows[r]||[];const t=s(R,iT);if(!t)continue;const k=nh(t);let c=out.clients.get(k);if(!c){c={nom:t};out.clients.set(k,c)}
@@ -185,7 +175,7 @@ async function histoApply(){const H=HIMP;if(!H)return;const btn=$("#hiGo");btn.d
     if(!acc&&!keep.has(c.typologie||"Sans typologie")){nSkip++;return}
     const isNew=!acc;if(!acc)acc=ensureCompte(c.nom,{origine:"historique"});
     const P=(byK.get(k)||[]).map(p=>{const o=Object.assign({},p);delete o.t;return o}).sort((a,b)=>String(b.d).localeCompare(String(a.d)));
-    if(P.some(p=>isFact(p.e))||mlOf(acc.id).some(m=>m.origine!=="selection"))acc.type="Client existant";else if(isNew)acc.type="Prospect";
+    if(P.some(p=>isFact(p.e)))acc.type="Client existant";else if(isNew)acc.type="Prospect";
     if(c.typologie&&(!acc.typologie||/^à qualifier$/i.test(acc.typologie)))acc.typologie=c.typologie;
     if(c.sousTypo)acc.sousTypo=c.sousTypo;if(c.fiab)acc.fiab=c.fiab;
     if(c.agence&&!acc.agence)acc.agence=c.agence;if(c.apporteur&&!acc.apporteur)acc.apporteur=c.apporteur;
@@ -223,10 +213,8 @@ async function loadHisto(kid){const box=$("#histoList");if(!box)return;const P=a
    L.slice(0,lim).map(p=>'<tr style="cursor:default"><td class="num" style="white-space:nowrap">'+fdate(p.d)+'</td><td class="num sub">'+esc(p.n)+'</td><td><span class="pill tone-'+(ETT[p.e]||"grey")+'" style="font-size:11px">'+esc(ETL[p.e]||p.e)+'</span></td><td class="r num">'+eur(p.m)+'</td><td>'+esc([p.a,[p.cp,p.v].filter(Boolean).join(" ")].filter(Boolean).join(", "))+'</td><td class="sub">'+esc(p.c||"")+'</td><td class="sub">'+esc(p.ap||"")+'</td></tr>').join("")+'</tbody></table></div>'+
    (L.length>lim?'<button type="button" class="more" data-act="hisall" style="padding:6px 2px;text-align:left">Afficher les '+L.length+' pièces</button>':'')}
 
-/* Mise à niveau des données (V3.1) : comptes du mailing = clients, mails envoyés = actions, PAC par famille */
+/* Mise à niveau des données (V3.1) : PAC par famille */
 function upgrade31(){if(S.settings.upg31)return false;
-  const ml=new Set(S.mailing.map(m=>m.compteId));S.comptes.forEach(k=>{if(ml.has(k.id))k.type="Client existant"});
-  S.mailing.forEach(m=>{if(m.envoye)syncMailAction(m)});
   ensureFamilyPlans();S.settings.upg31=true;bump();return true}
 
 /* ================= V3.2 · Stockage dans IndexedDB (usage long terme) et gestion des plans ================= */
@@ -240,22 +228,21 @@ let saving=null,dirty=false,saveErr=false;
 function idbQueue(){dirty=true;if(saving)return;
   saving=(async()=>{while(dirty){dirty=false;try{await appPut("state",snapshot());if(saveErr){saveErr=false;setSync("local","Enregistré sur ce poste")}}
     catch(e){saveErr=true;setSync("warn","Non enregistré");toast("Enregistrement impossible dans ce navigateur. Faites une sauvegarde complète (Exporter).");break}}saving=null})()}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&mT){clearTimeout(mT);mT=null;lsSave()}});
 const persistReq=()=>{try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}};
 function applyState(r){
   S.cibles=(r.cibles||[]).map(norm);S.comptes=(r.comptes||[]).map(knorm);S.contacts=(r.contacts||[]).map(ctnorm);S.actions=(r.actions||[]).map(anorm);
-  S.plans=Array.isArray(r.plans)?r.plans:[];S.pac=(r.pac||[]).map(pnorm);S.mailing=(r.mailing||[]).map(mnorm);S.devis=(r.devis||[]).map(dvnorm);S.reunions=(r.reunions||[]).map(rsnorm);S.liens=(r.liens||[]).map(lnorm);S.swot=(r.swot||[]).map(swnorm);S.settings=Object.assign({objectif:8},r.settings||{});bump()}
+  S.plans=Array.isArray(r.plans)?r.plans:[];S.pac=(r.pac||[]).map(pnorm);mlRetire(r.mailing);S.devis=(r.devis||[]).map(dvnorm);S.reunions=(r.reunions||[]).map(rsnorm);S.liens=(r.liens||[]).map(lnorm);S.swot=(r.swot||[]).map(swnorm);S.settings=Object.assign({objectif:8},r.settings||{});bump()}
 async function loadState(){
   let idbOK=true,st;
   try{st=await appGet("state")}catch(e){idbOK=false}
-  if(idbOK&&st&&st.schema===SCHEMA){applyState(st);STORE="idb";ensurePlans();repairLinks();if(upgrade31()|upgrade364())lsSave();persistReq();return {}}
+  if(idbOK&&st&&st.schema===SCHEMA){applyState(st);STORE="idb";ensurePlans();repairLinks();if(upgrade31()|upgrade364()|upgrade365())lsSave();persistReq();return {}}
   const r=lsLoad();
   if(r.blocked&&!idbOK)return r;
   if(r.corrupt)return r;
   if(idbOK){
     if(r.lost){STORE="idb";return r}
     try{await appPut("state",snapshot());const b=await appGet("state");
-      if(b&&b.cibles.length===S.cibles.length&&b.comptes.length===S.comptes.length&&b.mailing.length===S.mailing.length&&b.actions.length===S.actions.length){
+      if(b&&b.cibles.length===S.cibles.length&&b.comptes.length===S.comptes.length&&b.actions.length===S.actions.length){
         STORE="idb";r.moved=true;persistReq();
         try{const bk=localStorage.getItem(BK_KEY);if(bk){await appPut("copieV2",bk);localStorage.removeItem(BK_KEY)}}catch(e){}
         try{localStorage.setItem(LS_KEY,JSON.stringify({schema:SCHEMA,storage:"idb",le:now(),note:"Données dans la base du navigateur (IndexedDB)"}))}catch(e){}}}
@@ -384,7 +371,7 @@ const TLO=new Set();
 function tlItem(x,cs){const ct=ctById(x.contactId),who=[ct?ct.nom:"",x.interlocuteur&&(!ct||x.interlocuteur!==ct.nom)?x.interlocuteur:"",x.accompagnant?"avec "+x.accompagnant:""].filter(Boolean).join(" · "),cb=cibById(x.cibleId);
   const id=(x.mailing?"m":"a")+x.id,op=TLO.has(id),has=!!(x.details||x.cr||x.suite);
   const first=String(x.details||(x.cr&&(x.cr.contexte||x.cr.besoins))||"").split("\n")[0];
-  return '<div class="tl-i'+(x.statut==="annule"?' annule':'')+(op?' open':'')+'" '+(x.mailing?'data-mopen="'+esc(x.id)+'"':'data-aid="'+esc(x.id)+'"')+'><span class="eic eic-'+esc(x.type)+'">'+(I_EV[x.type]||I_EV.autre)+'</span>'+
+  return '<div class="tl-i'+(x.statut==="annule"?' annule':'')+(op?' open':'')+'" '+'data-aid="'+esc(x.id)+'"'+'><span class="eic eic-'+esc(x.type)+'">'+(I_EV[x.type]||I_EV.autre)+'</span>'+
    '<div style="min-width:0;display:flex;flex-direction:column;gap:3px"><div class="eh"><span class="num">'+(x.date?fdate(x.date):"—")+'</span><b>'+esc(x.mailing?"Mailing":ESHORT[x.type]||x.type)+'</b>'+
     (x.statut==="annule"?'<span class="pill tone-grey">Annulé</span>':'')+(x.cr?'<span class="pill tone-info">Compte rendu</span>':'')+(x.resultat?'<span class="pill tone-'+(/^(Joint|Réponse|Appel reçu|Mail reçu|Rencontr|Relancé)/.test(x.resultat)?"ok":"info")+'">'+esc(x.resultat)+'</span>':'')+
     (x._site?'<span class="pill tone-grey" title="Site du groupe">'+esc(x._site)+'</span>':'')+(x.mailing?'':lkClip("action",x.id))+'<span class="sub grow">'+esc(who)+(cb&&cs.length>1?' · '+esc(campShort(cb)):'')+'</span>'+

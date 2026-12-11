@@ -1,6 +1,6 @@
 # Registre
 
-Application personnelle de suivi commercial (comptes, contacts, actions, campagnes, mailing, analyse SWOT, plan d'action, devis, analyse, bilan), utilisable partout en France.
+Application personnelle de suivi commercial (comptes, contacts, actions, campagnes, analyse SWOT, plan d'action, devis, analyse, bilan), utilisable partout en France.
 L'adresse du dépôt et le nom interne des données (`pac-idf`) restent inchangés : rien à migrer.
 Les données restent dans le navigateur (IndexedDB) : faire régulièrement une sauvegarde complète (Exporter / sauvegarder).
 
@@ -15,7 +15,6 @@ Les données restent dans le navigateur (IndexedDB) : faire régulièrement une 
   - `04-comptes-cibles.js` : liste des comptes, fiche compte, cibles et campagnes, sélection multiple des cibles (cases à cocher : classer sans suite, retirer de la campagne, supprimer, avec annulation), gestion des campagnes (renommer, fusionner, supprimer)
   - `05-pac.js` : plan d'action commercial ; compléments du plan (budget, arbitrages…) sous le tableau, modifiables dans « Paramètres du plan »
   - `06-sauvegarde-doublons.js` : export, sauvegarde, restauration, copie de cibles, doublons
-  - `07-mailing.js` : mailing
   - `08-excel.js` : export et import Excel
   - `09-historique-outils.js` : historique clients, stockage, actions rapides, comptes rendus, tableau de bord personnalisable, bloc-notes, bilan
   - `10-devis.js` : suivi des devis et imports Word / PDF / Excel ; devis en double (même n°, même client) signalés et fusionnables ; un devis accepté (fiche, prestation réalisée, imports) fait passer un compte Prospect en Client existant, un prescripteur reste prescripteur
@@ -29,7 +28,7 @@ Les données restent dans le navigateur (IndexedDB) : faire régulièrement une 
   - `19-comptes-rendus.js` : page Comptes rendus (recherche plein texte, filtres, impression de la sélection) et bloc du tableau de bord ; chargé juste avant le démarrage
   - `20-reunions.js` : réunions (Café Commerce, inter-BU, équipe, direction, formation, autre) : compte rendu sans compte obligatoire, affaires évoquées reliées aux fiches des clients cités ; réunions planifiées dans l'agenda (calendrier, À faire, glisser-déposer), compte rendu une fois tenues, lien vers un point d'agenda (action) ; intégrées à la page Comptes rendus, à la recherche globale et à la fiche compte
   - `21-fichiers.js` : fichiers reliés (réunions, comptes rendus et actions, fiches compte, cibles) : un lien vers le fichier du PC, rien n'est copié ; l'accès reste dans le navigateur, le nom et la taille suivent la sauvegarde. Chrome ou Edge, en pleine page
-  - `22-selection-contacts.js` : sélection de contacts pour un mailing (typologie, sous-typologie, famille, type, département, agence, fonction) ; copie des adresses ou création d'une liste dans le Mailing
+  - `22-selection-contacts.js` : sélection de contacts (typologie, sous-typologie, famille, type, département, agence, fonction) et copie des adresses pour un envoi depuis la messagerie
   - `23-comptes-contacts.js` : import « Comptes et contacts » (Comptes › Importer) : une base de contacts sans cible ni campagne ; comptes créés ou complétés (champs vides seulement), tous les contacts ajoutés sans doublon, annulation tant que le panneau reste ouvert
   - `24-swot.js` : analyses SWOT (forces, faiblesses, opportunités, menaces) sur l'entreprise (nom saisi), un compte (bouton SWOT de la fiche), un secteur ou une campagne, lignes à glisser d'un quadrant à l'autre, importance, stratégies croisées (S×O, W×O, S×T, W×T) envoyées dans le PAC, duplication pour la période suivante, impression, recherche globale ; analyse jointe à un plan du PAC (choisie dans la page du plan, sinon celle dont des axes sont dans le plan) : imprimée en première page du PAC et exportée dans un onglet « SWOT » après celui du plan
   - `25-swot-import.js` : import d'une analyse SWOT (Excel, Word, PowerPoint, PDF, .txt, .csv ou texte collé) : lignes classées d'après les titres Forces, Faiblesses, Opportunités, Menaces et les stratégies (et leur position sur la page), matrice TOWS reconnue (cases du croisement classées dans leur stratégie), aperçu corrigible (lignes non classées classables d'un coup), import dans une nouvelle analyse ou dans l'analyse affichée ; import des stratégies seules (bouton « Importer » du panneau Stratégies) : axes Offensive, Réorientation, Défensive, Repli ajoutés à l'analyse affichée, sans doublon

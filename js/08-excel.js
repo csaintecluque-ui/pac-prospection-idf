@@ -128,7 +128,7 @@ function addPacSheet(wb,name,plan,pac,cibles){
   wp.headerFooter={oddFooter:"&LRegistre · CSC&RPage &P / &N"};
 }
 /* Sections du classeur : cochées dans « Exporter » (toutes par défaut) ; « depuis le » limite les actions et les devis */
-const XL_SEC=[["pac","Plan d'action (PAC) et son analyse SWOT"],["syn","Synthèse des indicateurs"],["cib","Cibles et campagnes"],["act","Actions (RDV, appels, mails, rappels)"],["cpt","Comptes"],["ctc","Contacts"],["dev","Devis (une ligne par prestation)"],["dva","Analyse des devis (mois par mois)"],["mai","Mailing"]];
+const XL_SEC=[["pac","Plan d'action (PAC) et son analyse SWOT"],["syn","Synthèse des indicateurs"],["cib","Cibles et campagnes"],["act","Actions (RDV, appels, mails, rappels)"],["cpt","Comptes"],["ctc","Contacts"],["dev","Devis (une ligne par prestation)"],["dva","Analyse des devis (mois par mois)"]];
 const xlSecs=st=>new Set(Array.isArray(st&&st.xlSec)?st.xlSec:XL_SEC.map(x=>x[0]));
 function xlSecHTML(){const S0=xlSecs(S.settings),dep=S.settings.xlDepuis||"";
   return '<div class="xl-sec"><span class="sub">Onglets à inclure :</span><div class="xl-ck">'+XL_SEC.map(([k,l])=>'<label class="toggle"><input type="checkbox" data-xls="'+k+'"'+(S0.has(k)?' checked':'')+'> '+esc(l)+'</label>').join("")+'</div>'+
@@ -142,7 +142,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t)return;
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("button");if(!t)return;
   if(t.dataset.xlall!=null){S.settings.xlSec=t.dataset.xlall==="1"?XL_SEC.map(x=>x[0]):[];lsSave();xlSecRefresh();return}
   if(t.dataset.xldepx){S.settings.xlDepuis="";lsSave();xlSecRefresh()}});
-async function buildXlsx(cibles,settings,pac,mailing){mailing=mailing||[];settings=settings||{};
+async function buildXlsx(cibles,settings,pac){settings=settings||{};
   const SEC=xlSecs(settings),X=k=>SEC.has(k),DEP=settings.xlDepuis||"";if(!SEC.size)throw new Error("aucune section");
   await loadExcel();
   const wb=new ExcelJS.Workbook();wb.creator="Registre · CSC";wb.created=new Date();
@@ -206,13 +206,6 @@ async function buildXlsx(cibles,settings,pac,mailing){mailing=mailing||[];settin
     G.forEach((g,i)=>{const v=[g.lab,g.n,g.tot,g.acc,g.accM,g.lost,g.lostM,g.attM,g.acc+g.lost?g.acc/(g.acc+g.lost):null,g.accM+g.lostM?g.accM/(g.accM+g.lostM):null];
       v.forEach((n,j)=>{const c=wv.getCell(r0+1+i,j+1);c.value=n;c.font={name:"Calibri",size:10};if([2,4,6,7].includes(j))c.numFmt=EUR;if(j>=8)c.numFmt=PCT;c.border={bottom:{style:"hair",color:{argb:LINE}}}})});
     wv.pageSetup={orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}}
-  /* ---- Mailing ---- */
-  if(X("mai")&&mailing.length){
-    const MC=[{h:"Envoyé",w:9,al:"center"},{h:"Date d'envoi",w:12,fmt:DFMT,al:"center"},{h:"Relance le",w:12,fmt:DFMT,al:"center"},{h:"Relance faite",w:12,fmt:DFMT,al:"center"},{h:"Commentaire",w:40,wrap:true},{h:"Client",w:32,bold:true},{h:"Typologie",w:24},{h:"Famille",w:26,wrap:true},{h:"Contact",w:24},{h:"E-mail",w:32},{h:"Agence",w:18},{h:"Apporteur",w:18},{h:"Liste",w:18},{h:"Envoyer ?",w:22,wrap:true},{h:"Point d'attention",w:30,wrap:true}];
-    const ml=mailing.slice().sort((a,b)=>(a.liste||"").localeCompare(b.liste||"","fr")||(a.client||"").localeCompare(b.client||"","fr"));
-    const wm=xlTable(wb,"Mailing","Mailing","FF2A66A8",MC,ml.map(m=>[m.envoye?"Oui":"Non",toDate(m.dateEnvoi),toDate(m.relance),toDate(m.relanceFaite),m.commentaire,m.client,m.typologie,m.famille,m.contact,m.mail,m.agence,m.apporteur,m.liste,m.envoyer,m.attention]),0);
-    ml.forEach((m,i)=>{const row=wm.getRow(i+2);if(m.envoye)row.getCell(1).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFE2F0E6"}};
-      if(m.envoye&&m.relance&&!m.relanceFaite&&m.relance<=todayISO())row.getCell(3).font={name:"Calibri",size:10,bold:true,color:{argb:"FFB0442D"}}})}
   /* ---- Synthèse (formules liées à l'onglet Cibles quand il est exporté) ---- */
   if(sy){
   const N=order.length,NF=X("cib")?N:0,CR="Cibles!",col=h=>CR+"$"+XI[h]+"$2:$"+XI[h]+"$"+(N+1);
@@ -266,9 +259,6 @@ async function buildXlsx(cibles,settings,pac,mailing){mailing=mailing||[];settin
   r++;section("Opportunités issues du PAC",["Nombre","Montant estimé"]);
   OSTAT.forEach(o=>line(o==="Ouvert"?"Ouvert(e)":o,[F('COUNTIFS('+col("Opportunité")+',"Oui",'+col("Statut opp.")+',"'+o+'")',opps.filter(c=>c.opp.statut===o).length),F('SUMIFS('+col("Montant opp.")+','+col("Opportunité")+',"Oui",'+col("Statut opp.")+',"'+o+'")',sumOpp(o))],[null,EUR]));
   line("Total",[opps.length,opps.reduce((s,c)=>s+(Number(c.opp.montant)||0),0)],[null,EUR],true);
-  if(mailing.length){const ok=m=>!m.envoyer||/^oui/i.test(m.envoyer);r++;section("Mailing",["Contacts"]);
-    line("Contacts à joindre",[mailing.filter(ok).length]);line("Mails envoyés",[mailing.filter(m=>m.envoye).length]);
-    line("Reste à envoyer",[mailing.filter(m=>!m.envoye&&ok(m)&&m.mail).length]);line("Relances à faire",[mailing.filter(m=>m.envoye&&m.relance&&!m.relanceFaite&&m.relance<=t).length])}
   r++;const note=sy.getRow(r).getCell(2);note.value=(NF?"Les chiffres des cibles se recalculent si vous modifiez l'onglet Cibles. ":"")+"Onglets : "+wb.worksheets.map(w=>w.name).join(", ")+"."+(DEP?" Actions et devis depuis le "+fdate(DEP)+".":"");note.font={name:"Calibri",size:9.5,italic:true,color:{argb:GREYTXT}};note.alignment={wrapText:true};sy.getRow(r).height=42;
   sy.pageSetup={orientation:"portrait",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:1,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}};
   sy.headerFooter={oddFooter:"&LRegistre · CSC&RExport du "+new Date().toLocaleDateString("fr-FR")};
@@ -290,7 +280,7 @@ async function unpackData(s){const kind=s[0],body=s.slice(1);if(kind==="j")retur
 async function xlsxHandoffURL(){const st=Object.assign({},S.settings);delete st.mailTypes;return location.href.split("#")[0]+"#xlsz="+await packData(Object.assign({},snapshot(),{settings:st}))}
 async function exportXlsxHere(){
   if(!xlSecs(S.settings).size){toast("Cochez au moins un onglet à exporter.");return}
-  try{toast("Préparation du fichier Excel…");saveBlob(await buildXlsx(S.cibles,S.settings,S.pac,S.mailing),xlName());toast("Fichier Excel téléchargé")}
+  try{toast("Préparation du fichier Excel…");saveBlob(await buildXlsx(S.cibles,S.settings,S.pac),xlName());toast("Fichier Excel téléchargé")}
   catch(e){console.error(e);toast("Export Excel impossible : vérifiez la connexion internet, puis réessayez.")}
 }
 /* Onglet ouvert depuis le cadre Notion pour produire un fichier ou imprimer */
@@ -324,8 +314,8 @@ async function handoffMode(){
   const raw=location.hash.slice(6);history.replaceState(null,"",location.pathname+location.search);bare();
   $("#app").innerHTML='<div class="empty" style="padding:60px 20px"><h3 id="hoT">Préparation du fichier Excel…</h3><p id="hoP">Le téléchargement démarre dans un instant.</p><button class="btn primary" type="button" id="hoBtn" hidden>Télécharger à nouveau</button></div>';
   try{const d=await unpackData(raw);
-    S.cibles=(d.cibles||[]).map(norm);S.comptes=(d.comptes||[]).map(knorm);S.contacts=(d.contacts||[]).map(ctnorm);S.actions=(d.actions||[]).map(anorm);S.plans=d.plans||[];S.pac=(d.pac||[]).map(pnorm);S.mailing=(d.mailing||[]).map(mnorm);S.devis=(d.devis||[]).map(dvnorm);S.swot=(d.swot||[]).map(swnorm);S.settings=Object.assign({objectif:8},d.settings||{});bump();ensurePlans();
-    const blob=await buildXlsx(S.cibles,S.settings,S.pac,S.mailing);const go=()=>saveBlob(blob,xlName());go();
+    S.cibles=(d.cibles||[]).map(norm);S.comptes=(d.comptes||[]).map(knorm);S.contacts=(d.contacts||[]).map(ctnorm);S.actions=(d.actions||[]).map(anorm);S.plans=d.plans||[];S.pac=(d.pac||[]).map(pnorm);S.mailing=[];S.devis=(d.devis||[]).map(dvnorm);S.swot=(d.swot||[]).map(swnorm);S.settings=Object.assign({objectif:8},d.settings||{});bump();ensurePlans();
+    const blob=await buildXlsx(S.cibles,S.settings,S.pac);const go=()=>saveBlob(blob,xlName());go();
     $("#hoT").textContent="Fichier Excel téléchargé";
     $("#hoP").textContent=pl(S.cibles.length,"cible")+", "+pl(S.comptes.length,"compte")+" et "+pl(S.actions.length,"action")+" exportés. Vous pouvez fermer cet onglet et revenir dans Notion. Rien n'a été enregistré ici.";
     const b=$("#hoBtn");b.hidden=false;b.onclick=go;

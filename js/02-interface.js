@@ -44,20 +44,18 @@ const NAV=[["tdb","Tableau de bord",SV+'<rect x="2" y="2" width="5" height="6" r
  ["cibles","Cibles & campagnes",SV+'<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3.2"/><circle cx="8" cy="8" r=".6" fill="currentColor"/></svg>',""],
  ["devis","Suivi des devis",I_DVN,""],
  ["agenda","Agenda & actions",SV+'<rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4M5 9.5h2M9 9.5h2M5 12h2"/></svg>',"Actions commerciales"],
- ["mailing","Mailing",SV+'<path d="M14 2 7 9M14 2l-4.5 12L7 9 2 6.5z"/></svg>',""],
  ["pac","Plan d'action (PAC)",SV+'<path d="M3 14.5V2M3 2.5h8.5l-1.5 3 1.5 3H3"/></svg>',"Pilotage"],
  ["bilan","Bilan d'activité",SV+'<path d="M2 14h12M3.5 13.5V9M7 13.5V5M10.5 13.5V7.5M14 13.5V3"/></svg>',""],
  ["analyse","Analyse des devis",SV+'<path d="M2.5 13.5h11M3.5 11l3-3.5 2.5 2 4-5"/><path d="M10.5 4.5h2.5V7"/></svg>',""]];
 function renderNav(){
   renderQk();
   const t=todayISO(),late=S.actions.filter(a=>isOpen(a)&&a.date&&a.date<t).length,tod=S.actions.filter(a=>isOpen(a)&&a.date===t).length;
-  const rel=S.mailing.filter(m=>m.envoye&&m.relance&&m.relance<=t&&!m.relanceFaite).length;
-  const cnt={tdb:"",comptes:S.comptes.length,cibles:S.cibles.filter(isActive).length,agenda:late?[late,1]:tod?[tod,0]:"",mailing:rel?[rel,1]:"",devis:(()=>{const a=S.devis.filter(d=>d.statut==="attente").length,r=S.devis.filter(dvRel).length;return r?[a,1]:a||""})(),pac:S.pac.filter(p=>p.planId===curPlan().id).length};
+  const cnt={tdb:"",comptes:S.comptes.length,cibles:S.cibles.filter(isActive).length,agenda:late?[late,1]:tod?[tod,0]:"",devis:(()=>{const a=S.devis.filter(d=>d.statut==="attente").length,r=S.devis.filter(dvRel).length;return r?[a,1]:a||""})(),pac:S.pac.filter(p=>p.planId===curPlan().id).length};
   const cur=S.tab==="compte"?"comptes":S.tab;
   $("#nav").innerHTML=NAV.map(([k,l,ic,g])=>{const c=cnt[k],hot=Array.isArray(c)&&c[1],n=Array.isArray(c)?c[0]:c;
     return (g?'<div class="nav-g">'+esc(g)+'</div>':'')+'<button type="button" data-nav="'+k+'"'+(cur===k?' aria-current="page"':'')+' title="'+esc(l)+'">'+ic+'<span class="l">'+esc(l)+'</span>'+(n!==""&&n!=null?'<span class="nb'+(hot?' hot':'')+'">'+n+'</span>':'')+'</button>'}).join("");
 }
-const VIEWS_ALL=["tdb","agenda","comptes","compte","cibles","mailing","pac","bilan","devis","analyse"];
+const VIEWS_ALL=["tdb","agenda","comptes","compte","cibles","pac","bilan","devis","analyse"];
 /* Pages ajoutées par les modules suivants (tournées…) : XVIEW[nom] = fonction d'affichage */
 const XVIEW={};
 function showTab(k,arg,noPush){
@@ -79,7 +77,7 @@ function render(){
   renderNav();
   const t=S.tab;
   if(t==="tdb")renderTdb();else if(t==="agenda")renderAgenda();else if(t==="comptes")renderComptes();else if(t==="compte")renderCompte();
-  else if(t==="cibles")renderCibles();else if(t==="mailing")renderMailing();else if(t==="pac")renderPac();else if(t==="bilan")renderBilan();else if(t==="devis")renderDevis();else if(t==="analyse")renderAnalyse();else if(t==="cr")renderCR();else if(t==="swot")renderSwot();else if(XVIEW[t])XVIEW[t]();
+  else if(t==="cibles")renderCibles();else if(t==="pac")renderPac();else if(t==="bilan")renderBilan();else if(t==="devis")renderDevis();else if(t==="analyse")renderAnalyse();else if(t==="cr")renderCR();else if(t==="swot")renderSwot();else if(XVIEW[t])XVIEW[t]();
   if(window.scrollY!==sy)window.scrollTo(0,sy);
 }
 const pageH=(crumb,title,sub,tools)=>'<div class="page-h"><div class="grow">'+(crumb?'<span class="crumb">'+crumb+'</span>':'')+'<h2>'+title+'</h2>'+(sub?'<p class="sub">'+sub+'</p>':'')+'</div>'+(tools?'<div class="bar">'+tools+'</div>':'')+'</div>';
@@ -93,12 +91,6 @@ function tItem(a,o){o=o||{};const k=kOf(a.compteId),ct=ctById(a.contactId),late=
    '<span class="eic eic-'+esc(a.type)+'" title="'+esc(ALBL[a.type]||a.type)+'">'+(I_EV[a.type]||I_EV.autre)+'</span>'+
    '<div style="min-width:0"><div class="o">'+esc(a.objet||(a.details?(a.details.length>90?a.details.slice(0,90)+"…":a.details):ALBL[a.type]||"Action"))+'</div>'+(meta?'<div class="m">'+meta+'</div>':'')+'</div>'+
    '<div class="dt'+(late?' late':'')+'">'+esc(o.full?(a.date?fday(a.date)+(a.heure?" · "+a.heure.replace(":","h"):""):"Sans date"):whenLbl(a))+'</div></div>'}
-/* Relance de mailing due : présentée comme une action à faire */
-function rItem(m){const late=m.relance<todayISO();
-  return '<div class="ti" data-mopen="'+esc(m.id)+'"><button type="button" class="ck" data-mrel="'+esc(m.id)+'" title="Relance faite" aria-label="Relance faite : '+esc(m.client)+'"></button><span class="eic eic-rel">'+I_MAIL+'</span>'+
-   '<div style="min-width:0"><div class="o">Relancer suite au mailing</div><div class="m">'+(m.compteId?'<button type="button" class="lk" data-kopen="'+esc(m.compteId)+'">'+esc(m.client)+'</button>':esc(m.client))+(m.contact?' · '+esc(m.contact):'')+'</div></div>'+
-   '<div class="dt'+(late?' late':'')+'">'+esc(whenLbl({date:m.relance}))+'</div></div>'}
-const relancesDues=(until)=>S.mailing.filter(m=>m.envoye&&m.relance&&!m.relanceFaite&&m.relance<=(until||todayISO())).sort((a,b)=>a.relance.localeCompare(b.relance));
 
 /* ---------- Fenêtre modale ---------- */
 let MODAL=null;
@@ -189,7 +181,6 @@ async function toggleDone(id){const a=S.actions.find(x=>x.id===id);if(!a)return;
     if(isRdv(a.type)&&!a.details&&!a.cr){openAction({id:a.id,cr:true});toast("RDV réalisé : rédigez le compte rendu.");return}
     toast("Fait : "+(a.objet||ALBL[a.type]))}
   else toast("Action rouverte")}
-function relanceFaite(id){const m=S.mailing.find(x=>x.id===id);if(!m)return;m.relanceFaite=todayISO();lsSave();render();toast("Relance notée comme faite : "+m.client)}
 
 /* ---------- Contact ---------- */
 let CM=null,cmNew=false,cmDel=false,cmFrom="";
@@ -215,7 +206,7 @@ function ctSave(){const c=CM;c.nom=vOf("cm-nom");c.fonction=vOf("cm-fon");c.tel=
   if(back){AM=back;AM.contactId=c.id;CM=null;drawAction();toast("Contact ajouté");render();return}
   closeModal();render();if(D)drawDrawer();toast(cmNew?"Contact ajouté":"Contact enregistré")}
 function ctDelete(btn){if(!cmDel){cmDel=true;btn.classList.add("armed");btn.textContent="Confirmer la suppression";return}
-  const id=CM.id;drop("contacts",id);S.actions.forEach(a=>{if(a.contactId===id)a.contactId=""});S.mailing.forEach(m=>{if(m.contactId===id)m.contactId=""});
+  const id=CM.id;drop("contacts",id);S.actions.forEach(a=>{if(a.contactId===id)a.contactId=""});
   closeModal();commit();if(D)drawDrawer();toast("Contact supprimé")}
 
 /* ---------- Compte : création, modification, fusion, suppression ---------- */
@@ -230,7 +221,7 @@ function openCompte(id,preset){const src=id?kOf(id):null;kmNew=!src;kmDel=false;
    fld("km-nom",'Nom du compte <span class="req">*</span>',KM.nom,"text",' placeholder="Nom exact du compte dans Athena"')+grpField(KM)+
    '<div class="f"><span class="lbl">Type</span><div class="seg" role="group" aria-label="Type">'+TYPES.map(t=>'<button type="button" data-ktype="'+esc(t)+'" aria-pressed="'+(KM.type===t)+'">'+esc(t)+'</button>').join("")+'</div></div>'+
    '<div class="row"><div class="f"><label class="lbl" for="km-seg">Segment</label><select id="km-seg">'+opts(SEGMENTS,KM.segment,"—")+'</select></div>'+
-    '<div class="f"><label class="lbl" for="km-typo">Typologie (mailing)</label><input type="text" id="km-typo" list="kmTy" value="'+esc(KM.typologie)+'"><datalist id="kmTy">'+typos.map(t=>'<option value="'+esc(t)+'">').join("")+'</datalist></div></div>'+
+    '<div class="f"><label class="lbl" for="km-typo">Typologie</label><input type="text" id="km-typo" list="kmTy" value="'+esc(KM.typologie)+'"><datalist id="kmTy">'+typos.map(t=>'<option value="'+esc(t)+'">').join("")+'</datalist></div></div>'+
    (()=>{const au=famAuto(KM);return '<div class="f"><label class="lbl" for="km-fam">Famille de clients</label><select id="km-fam"><option value="">'+esc("Automatique"+(au?" : "+FNOM[au]:" (aucune trouvée)"))+'</option>'+FAMILLES.map(([c,n])=>'<option value="'+c+'"'+(KM.famille===c?' selected':'')+'>'+esc(n)+'</option>').join("")+'</select><p class="hint" style="margin:0">Par défaut, la famille est déduite de la typologie ou du segment. Choisissez-en une pour l\'imposer.</p></div>'})()+
    '<div class="row3"><div class="f"><label class="lbl" for="km-dept">Département</label><select id="km-dept"><option value="">—</option>'+DEPTS.map(([d,n])=>'<option value="'+d+'"'+(KM.dept===d?' selected':'')+'>'+esc(d+" · "+n)+'</option>').join("")+'</select></div>'+fld("km-ville","Ville",KM.ville)+fld("km-tel","Téléphone (standard)",KM.tel,"tel")+'</div>'+
    '<div class="row3">'+fld("km-adr","Adresse",KM.adresse)+fld("km-cp","Code postal",KM.cp,"text",' inputmode="numeric" maxlength="5"')+fld("km-web","Site web",KM.web,"text",' placeholder="www…"')+'</div>'+
@@ -251,14 +242,14 @@ function kSave(force){kmRead();const k=KM;
   cibOf(k.id).forEach(c=>{c.compte=k.nom});bump();
   closeModal();lsSave();
   if(wasNew){showTab("compte",k.id);toast("Compte créé")}else{render();if(D)drawDrawer();toast("Compte enregistré")}}
-function kDelete(btn){const k=KM,nc=cibOf(k.id).length,nm=mlOf(k.id).length,nd=dvOf(k.id).length;
-  if(nc||nm||nd){toast("Ce compte a "+[nc?pl(nc,"cible"):"",nm?pl(nm,"ligne")+" de mailing":"",nd?pl(nd,"devis","devis"):""].filter(Boolean).join(" et ")+" : supprimez-les ou fusionnez le compte.");return}
+function kDelete(btn){const k=KM,nc=cibOf(k.id).length,nd=dvOf(k.id).length;
+  if(nc||nd){toast("Ce compte a "+[nc?pl(nc,"cible"):"",nd?pl(nd,"devis","devis"):""].filter(Boolean).join(" et ")+" : supprimez-les ou fusionnez le compte.");return}
   if(!kmDel){kmDel=true;btn.classList.add("armed");btn.textContent="Supprimer le compte, ses contacts et ses actions"+(sitesOf(k.id).length?" (ses "+pl(sitesOf(k.id).length,"site")+" seront détachés)":"");return}
   const id=k.id;hDel(id);S.comptes.forEach(x=>{if(x.groupeId===id)x.groupeId="";if(x.prescId===id)x.prescId=""});S.devis.forEach(d=>{if(d.prescId===id)d.prescId=""});S.contacts=S.contacts.filter(c=>c.compteId!==id);S.actions=S.actions.filter(a=>a.compteId!==id);drop("comptes",id);
   closeModal();lsSave();showTab("comptes");toast("Compte supprimé")}
 function kMergeMenu(){kmRead();const k=KM;
   showModal(mHead("Fusionner","Fusionner « "+esc(k.nom)+" » dans un autre compte")+
-  '<div class="db"><p class="hint">Les contacts, actions, cibles, devis et lignes de mailing de « '+esc(k.nom)+' » rejoignent le compte choisi. Les informations vides du compte choisi sont complétées, puis « '+esc(k.nom)+' » est supprimé.</p>'+
+  '<div class="db"><p class="hint">Les contacts, actions, cibles et devis de « '+esc(k.nom)+' » rejoignent le compte choisi. Les informations vides du compte choisi sont complétées, puis « '+esc(k.nom)+' » est supprimé.</p>'+
    '<div class="f"><label class="lbl" for="km-to">Compte qui reste</label><input type="text" id="km-to" list="kList" placeholder="Nom du compte" autocomplete="off">'+comptesDL()+'</div></div>'+
   '<div class="df"><span class="grow"></span><button class="btn" type="button" data-act="mclose">Annuler</button><button class="btn primary" type="button" data-act="kmergego">Fusionner</button></div>',"merge");
   setTimeout(()=>{const f=$("#km-to");if(f)f.focus({preventScroll:true})},40)}
@@ -267,7 +258,7 @@ function mergeComptes(srcId,dstId){const a=kOf(srcId),b=kOf(dstId);if(!a||!b||a.
   if((TYPE_RANK[a.type]||0)>(TYPE_RANK[b.type]||0))b.type=a.type;if(a.contrat)b.contrat=true;
   const map={};ctOf(a.id).slice().forEach(c=>{const ex=findContact(b.id,c);if(ex){["fonction","tel","mail","notes"].forEach(f=>{if(!ex[f]&&c[f])ex[f]=c[f]});map[c.id]=ex.id;S.contacts=S.contacts.filter(x=>x.id!==c.id)}else{c.compteId=b.id;if(ctOf(b.id).some(x=>x.principal))c.principal=false}});
   S.actions.forEach(x=>{if(x.compteId===a.id){x.compteId=b.id;if(map[x.contactId])x.contactId=map[x.contactId]}});
-  S.mailing.forEach(m=>{if(m.compteId===a.id){m.compteId=b.id;if(map[m.contactId])m.contactId=map[m.contactId]}});
+  if(a.antListe){const x=a.antListe,y=b.antListe;b.antListe=y?{src:[y.src,x.src].filter(Boolean).join(", "),ca:(Number(y.ca)||0)+(Number(x.ca)||0),nbFact:(Number(y.nbFact)||0)+(Number(x.nbFact)||0),mission:y.mission||x.mission,famille:y.famille||x.famille}:x}
   S.cibles.forEach(c=>{if(c.compteId===a.id){c.compteId=b.id;c.compte=b.nom}});
   S.devis.forEach(d=>{if(d.compteId===a.id){d.compteId=b.id;if(map[d.contactId])d.contactId=map[d.contactId]}});
   S.liens.forEach(l=>{if(l.owner==="compte"&&l.ownerId===a.id)l.ownerId=b.id});

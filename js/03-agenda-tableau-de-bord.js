@@ -8,10 +8,8 @@ const UI=(()=>{const d={cal:{tdb:{mode:"semaine",ref:""},agenda:{mode:"mois",ref
   try{const r=JSON.parse(localStorage.getItem(UIK)||"{}");return Object.assign(d,r,{cal:Object.assign(d.cal,r.cal||{}),ag:Object.assign(d.ag,r.ag||{},{q:"",lim:250}),kv:Object.assign(d.kv,r.kv||{},{q:"",lim:150})})}catch(e){return d}})();
 const uiSave=()=>{try{localStorage.setItem(UIK,JSON.stringify({cal:UI.cal,ag:{vue:UI.ag.vue,f:UI.ag.f,type:UI.ag.type},kv:{v:UI.kv.v,sec:UI.kv.sec,fam:UI.kv.fam,dp:UI.kv.dp,ag:UI.kv.ag,sort:UI.kv.sort}}))}catch(e){}};
 
-/* Événements d'une journée : actions datées (sauf annulées) + relances de mailing regroupées */
-function mailsOn(iso){return S.actions.filter(a=>a.date===iso&&a.origine==="mailing").length}
+/* Événements d'une journée : actions datées (sauf annulées et anciens envois de mailing, gardés dans l'historique des comptes) */
 function dayItems(iso){return S.actions.filter(a=>a.date===iso&&a.statut!=="annule"&&a.origine!=="mailing").concat(S.reunions.filter(r=>r.date===iso&&r.statut!=="annule")).sort((a,b)=>(a.heure||"00").localeCompare(b.heure||"00")||(a.statut==="fait")-(b.statut==="fait"))}
-function relOn(iso){return S.mailing.filter(m=>m.envoye&&m.relance===iso&&!m.relanceFaite).length}
 function evBtn(a,withK){if(isRs(a))return rsEvBtn(a,withK);const k=kOf(a.compteId),late=isOpen(a)&&a.date<todayISO();
   return '<button type="button" class="ev k-'+esc(a.type)+(a.statut==="fait"?' done':'')+(late?' late':'')+'" data-aid="'+esc(a.id)+'" title="'+esc((ALBL[a.type]||"")+" · "+(a.objet||"")+(k?" · "+k.nom:""))+'">'+(a.heure?'<span class="t">'+esc(a.heure.replace(":","h"))+'</span>':'')+'<span class="o">'+esc(a.objet||ALBL[a.type])+'</span>'+(withK&&k?'<span class="k">'+esc(k.nom)+'</span>':'')+'</button>'}
 function calHTML(key){const st=UI.cal[key],t=todayISO();if(!st.ref)st.ref=t;
@@ -24,10 +22,10 @@ function calHTML(key){const st=UI.cal[key],t=todayISO();if(!st.ref)st.ref=t;
   let h='<div class="cal-h"><h3>'+esc(title)+'</h3><div class="seg" role="group" aria-label="Affichage"><button type="button" data-cal="'+key+'" data-cmode="semaine" aria-pressed="'+!month+'">Semaine</button><button type="button" data-cal="'+key+'" data-cmode="mois" aria-pressed="'+month+'">Mois</button></div>'+
     '<button class="btn" type="button" data-cal="'+key+'" data-cnav="-1" aria-label="Période précédente">‹</button><button class="btn" type="button" data-cal="'+key+'" data-cnav="0">Aujourd\'hui</button><button class="btn" type="button" data-cal="'+key+'" data-cnav="1" aria-label="Période suivante">›</button></div>';
   h+='<div class="cal '+(month?'cal-m':'cal-w')+'">'+["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map(x=>'<div class="hd">'+x+'</div>').join("");
-  for(let i=0;i<days;i++){const d=addD(start,i),dd=dObj(d),we=dd.getDay()===0||dd.getDay()===6,items=dayItems(d),nr=relOn(d);
+  for(let i=0;i<days;i++){const d=addD(start,i),dd=dObj(d),we=dd.getDay()===0||dd.getDay()===6,items=dayItems(d);
     h+='<div class="cal-d'+(we?' we':'')+(d===t?' today':'')+(month&&dd.getMonth()!==mm?' out':'')+'" data-cday="'+d+'" title="Ajouter une action le '+fdate(d)+'"><div class="dn"><b>'+dd.getDate()+'</b>'+(!month?'<span>'+esc(dd.toLocaleDateString("fr-FR",{month:"short"}).replace(".",""))+'</span>':'')+'</div><span class="add" aria-hidden="true">+</span>'+
       items.map(a=>evBtn(a,!month)).join("")+(RD.get(d)||[]).map(x=>dvRelEv(x,!month)).join("")+
-      (mailsOn(d)?'<button type="button" class="ev k-rel" data-mailday="'+d+'">'+pl(mailsOn(d),"mail envoyé","mails envoyés")+' (mailing)</button>':'')+(nr?'<button type="button" class="ev k-rel" data-relday="'+d+'">'+I_MAIL.replace('aria-hidden="true"','aria-hidden="true" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px"')+pl(nr,"relance")+' mailing</button>':'')+'</div>'}
+      ''+'</div>'}
   h+='</div><div class="cal-leg"><span><i style="background:var(--ok)"></i>RDV, visio</span><span><i style="background:var(--info)"></i>Appel</span><span><i style="background:var(--accent)"></i>Mail</span><span><i style="background:var(--warn)"></i>Rappel / tâche</span><span><i style="background:var(--accent)"></i>Réunion</span><span><i style="background:none;box-shadow:inset 0 0 0 1.5px var(--warn)"></i>Relance devis</span><span><i style="background:var(--bad)"></i>En retard</span><span>Cliquez sur un jour pour ajouter une action · glissez une action pour la déplacer.</span></div>';
   return h}
 function calNav(key,dir){const st=UI.cal[key];if(dir===0)st.ref=todayISO();else if(st.mode==="mois"){const d=dObj(st.ref);st.ref=isoOf(new Date(d.getFullYear(),d.getMonth()+dir,1))}else st.ref=addD(st.ref,7*dir);uiSave();render()}
@@ -48,10 +46,8 @@ function chartVisits(){const done=S.actions.filter(a=>a.type==="visite"&&a.statu
   return svg+'</svg>'}
 function todoHTML(limit){const t=todayISO(),tom=addD(t,1),wk=addD(t,7),O=S.actions.filter(isOpen).concat(S.reunions.filter(isOpen)).sort(aSort);
   const G=[["En retard","bad",O.filter(a=>a.date&&a.date<t)],["Aujourd'hui","acc",O.filter(a=>a.date===t)],["Demain","",O.filter(a=>a.date===tom)],["7 prochains jours","",O.filter(a=>a.date>tom&&a.date<=wk)]];
-  const R=relancesDues();
   let h='<div class="todo">',any=false;
   G.forEach(([l,cls,L])=>{if(!L.length)return;any=true;h+='<div class="todo-g '+cls+'">'+esc(l)+'<span class="n">'+L.length+'</span></div>'+L.slice(0,limit).map(a=>isRs(a)?rsTItem(a):tItem(a)).join("")+(L.length>limit?'<button type="button" class="more" data-nav="agenda" style="padding:6px 2px;text-align:left">Voir les '+L.length+' dans l\'agenda</button>':'')});
-  if(R.length){any=true;h+='<div class="todo-g bad">Relances mailing<span class="n">'+R.length+'</span></div>'+R.slice(0,5).map(rItem).join("")+(R.length>5?'<button type="button" class="more" data-act="mrelview" style="padding:6px 2px;text-align:left">Voir les '+R.length+' relances</button>':'')}
   const DR=dvRelList();if(DR.length){any=true;h+='<div class="todo-g bad">Devis à relancer<span class="n">'+DR.length+'</span></div>'+DR.slice(0,5).map(dvRelItem).join("")+(DR.length>5?'<button type="button" class="more" data-dvv="relance" style="padding:6px 2px;text-align:left">Voir les '+DR.length+' devis à relancer</button>':'')}
   const nd=O.filter(a=>!a.date&&!isRs(a)).length;
   if(!any)h+='<div class="empty-s">Rien en retard ni de prévu cette semaine.</div>';
@@ -63,7 +59,6 @@ function renderTdb(){
   const rdv7=O.filter(a=>isRdv(a.type)&&a.date>=t&&a.date<=wk);
   const mk=t.slice(0,7),visM=A.filter(a=>a.type==="visite"&&a.statut==="fait"&&a.compteId&&(a.date||"").slice(0,7)===mk).length,obj=Number(S.settings.objectif)||0;
   const opps=S.cibles.filter(c=>c.opp.creee),oOpen=opps.filter(c=>c.opp.statut==="Ouvert"),won=opps.filter(c=>c.opp.statut==="Conclue");
-  const R=relancesDues();
   const dl=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   let h=pageH("Pilotage","Tableau de bord",esc(dl.charAt(0).toUpperCase()+dl.slice(1)),
     '<button class="btn'+(DEDIT?' primary':'')+'" type="button" data-act="dedit" aria-pressed="'+DEDIT+'">'+(DEDIT?'Terminer la personnalisation':'Personnaliser')+'</button><button class="btn" type="button" data-knew="1">'+I_PLUS+'Compte</button><button class="btn" type="button" data-anew="tache">'+I_EV.tache+'Rappel</button><button class="btn primary" type="button" data-anew="visite">'+I_PLUS+'RDV</button>');
@@ -79,7 +74,7 @@ function renderTdb(){
     kpi('','RDV · 7 jours',rdv7.length,rdv7.length?'prochain : '+esc(whenLbl(rdv7.sort(aSort)[0])):'aucun RDV planifié',' data-agf="afaire"')+
     '<div class="kpi"><span class="lbl">Visites ce mois</span><span class="v">'+visM+(obj?'<small> / '+obj+'</small>':'')+'</span><div class="meter"><b style="width:'+(obj?Math.min(100,visM/obj*100):0)+'%"></b></div><label class="obj" for="objIn" style="margin-top:4px">Objectif <input type="number" min="0" step="1" id="objIn" class="num" value="'+esc(obj)+'" style="padding:2px 6px"></label></div>'+
     kpi('','Opportunités en cours',oOpen.length,eur(oOpen.reduce((s,c)=>s+(Number(c.opp.montant)||0),0))+' · '+pl(won.length,"gagnée")+' ('+eur(won.reduce((s,c)=>s+(Number(c.opp.montant)||0),0))+')',' data-nav="cibles"')+
-    kpi(R.length?'warn':'','Relances mailing',R.length,R.length?'à faire aujourd\'hui ou avant':S.mailing.filter(m=>m.envoye).length+' mails envoyés',' data-act="mrelview"')+
+    (()=>{const n=dvRelList().length;return kpi(n?'warn':'','Devis à relancer',n,n?'relances dues':'aucune relance due',' data-dvv="relance"')})()+
   '</div>';
   W.cal='<div class="panel">'+calHTML("tdb")+'</div>';W.todo='<div class="panel"><div class="ph"><h2>À faire</h2><button type="button" class="more" data-nav="agenda">Agenda complet</button></div>'+todoHTML(8)+'</div>';
   /* Pipeline, activité, PAC */
@@ -118,7 +113,7 @@ function agBase(){const q=nh(UI.ag.q),ty=UI.ag.type;
   const R=!ty||ty==="reunion"?S.reunions.filter(r=>!q||rsHay(r).includes(q)):[];
   if(ty==="reunion")return R;
   return R.concat(S.actions.filter(a=>{if(ty&&a.type!==ty)return false;if(q){const k=kOf(a.compteId),ct=ctById(a.contactId);if(!nh([a.objet,a.details,a.resultat,k?k.nom:a.compteId?"":"interne sans compte",ct&&ct.nom,a.accompagnant].join(" ")).includes(q))return false}return true}))}
-const agFilt=(f,a)=>{const t=todayISO();return f==="afaire"?isOpen(a):f==="retard"?isOpen(a)&&a.date&&a.date<t:f==="nodate"?isOpen(a)&&!a.date:f==="faites"?a.statut!=="afaire":f==="cr"?(isRs(a)?a.statut==="fait":!!a.cr):f==="interne"?isRs(a)||!a.compteId:true};
+const agFilt=(f,a)=>{const t=todayISO();return f==="afaire"?isOpen(a):f==="retard"?isOpen(a)&&a.date&&a.date<t:f==="nodate"?isOpen(a)&&!a.date:f==="faites"?a.statut!=="afaire":f==="cr"?(isRs(a)?rsIsCR(a):!!a.cr):f==="interne"?isRs(a)||!a.compteId:true};
 function renderAgenda(){
   const el=$("#view-agenda"),B=agBase(),f=UI.ag.f,L=B.filter(a=>agFilt(f,a));
   let h=pageH("Actions commerciales","Agenda &amp; actions",pl(S.actions.filter(isOpen).length,"action")+" à faire · "+pl(S.actions.filter(a=>a.statut==="fait").length,"action réalisée","actions réalisées")+(S.reunions.some(isOpen)?" · "+pl(S.reunions.filter(isOpen).length,"réunion planifiée","réunions planifiées"):""),

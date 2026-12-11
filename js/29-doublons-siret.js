@@ -74,7 +74,7 @@ function kqCard(k,other){const n=[pl(ctOf(k.id).length,"contact"),pl(dvOf(k.id).
   const arm=KQ.armed===k.id+"|"+other.id;
   return '<div class="kq-k"><div><button type="button" class="lk" data-kopen="'+esc(k.id)+'"><b>'+esc(k.nom)+'</b></button> '+tyTag(k.type)+'</div>'+
    '<div class="sub">'+esc([k.dept?dLabel(k.dept):"",k.ville,k.siret?"SIRET "+k.siret:""].filter(Boolean).join(" · ")||"Ni département, ni ville, ni SIRET")+sirBadge(k.siret)+'</div><div class="sub">'+n+'</div>'+
-   '<button type="button" class="btn'+(arm?' armed':'')+'" data-kqkeep="'+esc(k.id)+'" data-kqdrop="'+esc(other.id)+'" title="Contacts, actions, cibles, devis et mailing de l\'autre compte rejoignent celui-ci, puis l\'autre est supprimé">'+(arm?'Confirmer : garder celui-ci':'Garder celui-ci')+'</button></div>'}
+   '<button type="button" class="btn'+(arm?' armed':'')+'" data-kqkeep="'+esc(k.id)+'" data-kqdrop="'+esc(other.id)+'" title="Contacts, actions, cibles et devis de l\'autre compte rejoignent celui-ci, puis l\'autre est supprimé">'+(arm?'Confirmer : garder celui-ci':'Garder celui-ci')+'</button></div>'}
 function kqDraw(){const X=KQ;
   const tabs=[["dup","Doublons probables",X.P.length],["sir","SIRET à vérifier",X.bad.length]];
   let b='<div class="seg" role="group" aria-label="Contrôle">'+tabs.map(([k,l,n])=>'<button type="button" data-kqtab="'+k+'" aria-pressed="'+(X.tab===k)+'">'+l+' · '+n+'</button>').join("")+'</div>';

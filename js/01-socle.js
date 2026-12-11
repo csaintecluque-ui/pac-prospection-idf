@@ -45,7 +45,7 @@ function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTi
 const nh=x=>String(x==null?"":x).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const now=()=>new Date().toISOString();
 const S={open:new Set(),mode:"wait",cibles:[],comptes:[],contacts:[],actions:[],plans:[],pac:[],mailing:[],devis:[],reunions:[],liens:[],swot:[],settings:{objectif:8},writable:true,view:"actives",tab:"tdb",kid:"",db:null,downloads:null,ver:0};
-const LS_KEY="pac-idf-v1",BK_KEY="pac-idf-copie-v2",SCHEMA=3,VERSION="V3.64";
+const LS_KEY="pac-idf-v1",BK_KEY="pac-idf-copie-v2",SCHEMA=3,VERSION="V3.65";
 let STORE="ls"; /* "idb" dès que les données sont dans la base du navigateur */
 const IN_FRAME=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const TYPE_RANK={"Client existant":3,"Prescripteur":2,"Prospect":1};
@@ -96,36 +96,38 @@ const bump=()=>{S.ver++};
 function IX(){if(IXC&&IXV===S.ver)return IXC;
   const g=(arr,k)=>{const m=new Map();for(const x of arr){const v=x[k];if(!v)continue;let l=m.get(v);if(!l)m.set(v,l=[]);l.push(x)}return m};
   const byName=new Map();S.comptes.forEach(k=>{const n=nh(k.nom);if(n&&!byName.has(n))byName.set(n,k)});
-  IXC={compte:new Map(S.comptes.map(k=>[k.id,k])),byName,cib:g(S.cibles,"compteId"),ct:g(S.contacts,"compteId"),act:g(S.actions,"compteId"),ml:g(S.mailing,"compteId"),grp:g(S.comptes,"groupeId"),
+  IXC={compte:new Map(S.comptes.map(k=>[k.id,k])),byName,cib:g(S.cibles,"compteId"),ct:g(S.contacts,"compteId"),act:g(S.actions,"compteId"),grp:g(S.comptes,"groupeId"),
     contact:new Map(S.contacts.map(c=>[c.id,c])),cible:new Map(S.cibles.map(c=>[c.id,c]))};
   IXV=S.ver;return IXC}
 const kOf=id=>id?IX().compte.get(id)||null:null;
 const cibOf=kid=>IX().cib.get(kid)||[];
 const ctOf=kid=>IX().ct.get(kid)||[];
 const actOf=kid=>IX().act.get(kid)||[];
-const mlOf=kid=>IX().ml.get(kid)||[];
 const ctById=id=>id?IX().contact.get(id)||null:null;
 const cibById=id=>id?IX().cible.get(id)||null:null;
 const findCompte=name=>{const n=nh(name);return n?IX().byName.get(n)||null:null};
 const secteurOf=k=>k?(k.segment||k.typologie||""):"";
 const typeOf=c=>{const k=kOf(c.compteId);return k?k.type:""};
 const principal=kid=>{const L=ctOf(kid);return L.find(x=>x.principal)||L[0]||null};
-const isOpen=a=>a.statut==="afaire";
+/* V3.65 · Créneaux repris de l'agenda Outlook (src « outlook ») : visibles dans l'agenda, mais ni comptes rendus ni retards */
+const isOl=a=>!!a&&a.src==="outlook";
+const isOpen=a=>a.statut==="afaire"&&!(isOl(a)&&a.date&&a.date<todayISO());
+const rsIsCR=r=>r.statut==="fait"&&!isOl(r);
 const isRdv=t=>t==="visite"||t==="visio";
 const aSort=(a,b)=>(a.date||"9999").localeCompare(b.date||"9999")||(a.heure||"99").localeCompare(b.heure||"99");
 const aSortDesc=(a,b)=>(b.date||"").localeCompare(a.date||"")||(b.heure||"").localeCompare(a.heure||"")||String(b.majLe||"").localeCompare(String(a.majLe||""));
 function nextOf(kid){let best=null;for(const a of actOf(kid)){if(!isOpen(a))continue;if(!best||aSort(a,best)<0)best=a}return best}
 const nextFor=c=>nextOf(c.compteId);
-/* Dernier contact réel : action faite (hors notes) ou mail envoyé depuis le mailing */
+/* Dernier contact réel : action faite (hors notes) */
 function lastOf(kid){let d="",lab="";const t=todayISO();
   actOf(kid).forEach(a=>{if(a.statut==="fait"&&a.type!=="note"&&a.date&&a.date<=t&&a.date>d){d=a.date;lab=ALBL[a.type]||a.type}});
-  mlOf(kid).forEach(m=>{if(m.envoye&&m.dateEnvoi&&m.dateEnvoi>d){d=m.dateEnvoi;lab="Mail (mailing)"}});
   return d?{date:d,label:lab}:null}
 const visitsOf=c=>actOf(c.compteId).filter(a=>a.type==="visite"&&(!a.cibleId||a.cibleId===c.id));
 const visitsDone=c=>visitsOf(c).filter(a=>a.statut==="fait").length;
 const lastDone=c=>{const d=visitsOf(c).filter(a=>a.statut==="fait"&&a.date).map(a=>a.date).sort();return d.length?d[d.length-1]:""};
 const lastContact=c=>{const l=lastOf(c.compteId);return l?l.date:""};
-const caOf=kid=>mlOf(kid).reduce((s,m)=>s+(Number(String(m.ca||"").replace(/[^\d,.\-]/g,"").replace(",","."))||0),0);
+/* CA connu par les anciennes listes clients (repris du mailing en V3.65) */
+const caOf=kid=>{const k=kOf(kid);return k&&k.antListe?Number(k.antListe.ca)||0:0};
 function autoStage(c){
   if(c.etape==="sans_suite"||c.etape==="gagne")return;
   let t=SIDX[c.etape];const V=visitsOf(c);
@@ -179,16 +181,18 @@ function absorbCible(raw){
     if(!actOf(k.id).some(a=>isOpen(a)&&nh(a.objet)===nh(ob)&&(a.date||"")===d)){
       S.actions.push(anorm({id:uid(),compteId:k.id,cibleId:"",contactId:ctId,type:"tache",date:d,objet:ob,statut:"afaire",creeLe:c.majLe||c.creeLe||now(),majLe:now(),origine:"prochaine action"}));bump()}}
   return c}
-/* Ligne de mailing : rattachée à un compte (créé si besoin) et à un contact */
-const mType=()=>"Client existant"; /* toutes les listes de mailing sont des clients déjà facturés */
-function absorbMailing(m){
-  if(!(m.compteId&&kOf(m.compteId))){
-    const name=String(m.client||m.mail||"").trim()||"Sans nom";let k=findCompte(name);
-    if(!k)k=ensureCompte(name,{type:mType(m),typologie:m.typologie||"",agence:m.agence||"",apporteur:m.apporteur||"",origine:"mailing"});
-    else{if(!k.typologie&&m.typologie)k.typologie=m.typologie;if(!k.agence&&m.agence)k.agence=m.agence;if(!k.apporteur&&m.apporteur)k.apporteur=m.apporteur}
-    m.compteId=k.id}
-  if(!(m.contactId&&ctById(m.contactId))&&(m.contact||m.mail)){const ct=ensureContact(m.compteId,{nom:m.contact||"",mail:m.mail||""});m.contactId=ct.id}
-  return m}
+/* V3.65 · Mailing retiré. Avant d'effacer les listes, chaque compte garde ce qu'elles lui apportaient
+   (CA connu, nombre de factures, dernière mission, famille) dans k.antListe. Les mails envoyés restent dans l'historique (actions). */
+let ML_DROP=0;
+function mlRetire(raw){raw=Array.isArray(raw)?raw:[];S.mailing=[];if(!raw.length)return 0;
+  const K=new Map(S.comptes.map(k=>[k.id,k])),acc=new Map(),num=v=>Number(String(v==null?"":v).replace(/[^\d,.\-]/g,"").replace(",","."))||0;
+  raw.forEach(m=>{const k=m&&K.get(m.compteId);if(!k)return;let a=acc.get(k.id);if(!a){a={src:[],ca:0,nbFact:0,mission:"",famille:""};acc.set(k.id,a)}
+    a.ca+=num(m.ca);a.nbFact+=num(m.nbFact);if(m.liste&&!a.src.includes(m.liste))a.src.push(String(m.liste));
+    if(!a.mission&&m.mission)a.mission=String(m.mission);if(!a.famille&&m.famille)a.famille=String(m.famille)});
+  acc.forEach((a,id)=>{if(a.ca||a.nbFact||a.mission||a.famille)K.get(id).antListe={src:a.src.join(", "),ca:a.ca,nbFact:a.nbFact,mission:a.mission,famille:a.famille}});
+  ML_DROP+=raw.length;bump();return raw.length}
+function upgrade365(){if(!ML_DROP)return false;const n=ML_DROP;ML_DROP=0;S.settings.mailingRetire={le:now(),n};
+  setTimeout(()=>toast("Mailing retiré : "+pl(n,"ligne de liste supprimée","lignes de listes supprimées")+". Le CA connu, la dernière mission et la famille restent sur les fiches ; les mails envoyés restent dans l'historique."),1400);return true}
 
 /* ---------- Plans du PAC ---------- */
 const PAXES=[["secteur","Par secteur d'activité"],["theme","Par plan d'action"],["famille","Par famille de clients"],["autre","Autre"]];
@@ -201,16 +205,14 @@ function curPlan(){ensurePlans();return S.plans.find(p=>p.id===S.settings.planCo
 /* ---------- Migration V2 → V3 ---------- */
 function migrateV2(r){
   S.settings=Object.assign({objectif:8},r.settings||{});
-  S.comptes=[];S.contacts=[];S.actions=[];S.cibles=[];S.mailing=[];S.plans=[];bump();
+  S.comptes=[];S.contacts=[];S.actions=[];S.cibles=[];S.plans=[];bump();
   (r.cibles||[]).forEach(x=>{S.cibles.push(absorbCible(Object.assign({},x,{id:x.id||uid()})));bump()});
-  (r.mailing||[]).forEach(x=>{S.mailing.push(absorbMailing(mnorm(Object.assign({},x,{id:x.id||uid()}))));bump()});
   S.pac=(r.pac||[]).map(pnorm);ensurePlans();
   S.cibles.forEach(autoStage);bump();upgrade31();
 }
 /* Réparation légère au chargement : tout lien cassé est recréé */
 function repairLinks(){
   S.cibles=S.cibles.map(c=>kOf(c.compteId)?c:absorbCible(c));bump();
-  S.mailing.forEach(m=>{if(!kOf(m.compteId))absorbMailing(m)});
   const kids=new Set(S.comptes.map(k=>k.id));
   S.contacts.forEach(ct=>{if(!kids.has(ct.compteId)){const k=ensureCompte("Contacts sans compte");ct.compteId=k.id}});
   S.actions.forEach(a=>{if(a.compteId&&!kids.has(a.compteId)){const k=ensureCompte("Actions sans compte");a.compteId=a.compteId&&kids.has(a.compteId)?a.compteId:k.id}});
@@ -219,7 +221,7 @@ function repairLinks(){
 
 /* ---------- Persistance (navigateur) ---------- */
 function setSync(mode,txt){S.mode=mode;const a=$("#sync"),b=$("#syncTxt");if(a)a.dataset.s=mode;if(b)b.textContent=txt}
-const snapshot=()=>({schema:SCHEMA,cibles:S.cibles,comptes:S.comptes,contacts:S.contacts,actions:S.actions,plans:S.plans,pac:S.pac,mailing:S.mailing,devis:S.devis,reunions:S.reunions,liens:S.liens,swot:S.swot,settings:S.settings});
+const snapshot=()=>({schema:SCHEMA,cibles:S.cibles,comptes:S.comptes,contacts:S.contacts,actions:S.actions,plans:S.plans,pac:S.pac,devis:S.devis,reunions:S.reunions,liens:S.liens,swot:S.swot,settings:S.settings});
 let saveWarned=false;
 function lsSave(){bump();
   if(STORE==="idb"){idbQueue();return true}
@@ -250,12 +252,12 @@ function lsLoad(){
   if(r&&r.storage==="idb"){ensurePlans();return {lost:true}}
   if(r&&r.schema===SCHEMA){
     S.cibles=(r.cibles||[]).map(norm);S.comptes=(r.comptes||[]).map(knorm);S.contacts=(r.contacts||[]).map(ctnorm);S.actions=(r.actions||[]).map(anorm);
-    S.plans=Array.isArray(r.plans)?r.plans:[];S.pac=(r.pac||[]).map(pnorm);S.mailing=(r.mailing||[]).map(mnorm);S.devis=(r.devis||[]).map(dvnorm);S.reunions=(r.reunions||[]).map(rsnorm);S.liens=(r.liens||[]).map(lnorm);S.swot=(r.swot||[]).map(swnorm);S.settings=Object.assign({objectif:8},r.settings||{});
-    bump();ensurePlans();repairLinks();if(upgrade31()|upgrade364())lsSave();return {}}
+    S.plans=Array.isArray(r.plans)?r.plans:[];S.pac=(r.pac||[]).map(pnorm);mlRetire(r.mailing);S.devis=(r.devis||[]).map(dvnorm);S.reunions=(r.reunions||[]).map(rsnorm);S.liens=(r.liens||[]).map(lnorm);S.swot=(r.swot||[]).map(swnorm);S.settings=Object.assign({objectif:8},r.settings||{});
+    bump();ensurePlans();repairLinks();if(upgrade31()|upgrade364()|upgrade365())lsSave();return {}}
   /* Données de la V2 : copie de sécurité conservée telle quelle, puis conversion */
   let copie=false;try{if(!localStorage.getItem(BK_KEY))localStorage.setItem(BK_KEY,raw);copie=true}catch(e){}
   migrateV2(r||{});
-  S.settings.migrationV3={le:now(),cibles:S.cibles.length,comptes:S.comptes.length,contacts:S.contacts.length,actions:S.actions.length,mailing:S.mailing.length,pac:S.pac.length,copie,vu:false};
+  S.settings.migrationV3={le:now(),cibles:S.cibles.length,comptes:S.comptes.length,contacts:S.contacts.length,actions:S.actions.length,pac:S.pac.length,copie,vu:false};
   const ok=lsSave();return {migrated:true,ok}}
 
 async function init(){

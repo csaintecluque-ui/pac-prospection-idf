@@ -8,26 +8,25 @@ function markBackup(){S.settings.lastBackup=now();if(S.settings.migrationV3)S.se
 async function doBackup(){if(IN_FRAME&&!$("#exBox"))exportMenu();await offer("Registre_sauvegarde_"+todayISO()+".json",await backupJSON());markBackup();if(S.tab==="tdb")renderTdb()}
 async function restore(text){
   let j;try{j=JSON.parse(text);if(!j||!Array.isArray(j.cibles))throw 0}catch(e){toast("Sauvegarde illisible : choisissez le fichier exporté par cette application.");return}
-  const before={c:S.cibles.length,k:S.comptes.length,ct:S.contacts.length,a:S.actions.length,m:S.mailing.length,p:S.pac.length};
+  const before={c:S.cibles.length,k:S.comptes.length,ct:S.contacts.length,a:S.actions.length,p:S.pac.length};
   if(j.schema===SCHEMA){
     const up=(coll,list,nf)=>{(list||[]).forEach(x=>{const o=nf(x);if(!o.id)o.id=uid();const i=S[coll].findIndex(y=>y.id===o.id);if(i>=0)S[coll][i]=o;else S[coll].push(o)})};
-    up("comptes",j.comptes,knorm);up("contacts",j.contacts,ctnorm);up("actions",j.actions,anorm);up("cibles",j.cibles,norm);up("mailing",j.mailing,mnorm);up("devis",j.devis,dvnorm);up("reunions",j.reunions,rsnorm);up("liens",j.liens,lnorm);up("swot",j.swot,swnorm);
+    up("comptes",j.comptes,knorm);up("contacts",j.contacts,ctnorm);up("actions",j.actions,anorm);up("cibles",j.cibles,norm);mlRetire(j.mailing);up("devis",j.devis,dvnorm);up("reunions",j.reunions,rsnorm);up("liens",j.liens,lnorm);up("swot",j.swot,swnorm);
     (j.plans||[]).forEach(p=>{if(!S.plans.some(x=>x.id===p.id))S.plans.push(p)});up("pac",j.pac,pnorm);
     if(j.settings)S.settings=Object.assign({},j.settings,{lastBackup:S.settings.lastBackup||j.settings.lastBackup,migrationV3:S.settings.migrationV3});
-    bump();ensurePlans();repairLinks();delete S.settings.upgDvClients;upgrade364()}
+    bump();ensurePlans();repairLinks();delete S.settings.upgDvClients;upgrade364();upgrade365()}
   else{
     /* Sauvegarde de la V2 : chaque fiche est rattachée à son compte, ses visites et échanges deviennent des actions */
     if(j.settings){const keep={lastBackup:S.settings.lastBackup,migrationV3:S.settings.migrationV3,planCourant:S.settings.planCourant};S.settings=Object.assign({objectif:8},S.settings,j.settings,keep)}
     (j.cibles||[]).forEach(x=>{const id=x.id||uid(),i=S.cibles.findIndex(c=>c.id===id);const prev=i>=0?S.cibles[i]:null;
       const c=absorbCible(Object.assign({},x,{id,compteId:prev?prev.compteId:""}));if(i>=0)S.cibles[i]=c;else S.cibles.push(c);bump()});
-    (j.mailing||[]).forEach(x=>{const m=mnorm(x),ex=S.mailing.find(y=>y.id===m.id)||S.mailing.find(y=>mkey(y)===mkey(m));
-      if(ex){m.id=ex.id;m.compteId=ex.compteId;m.contactId=ex.contactId;Object.assign(ex,m)}else{if(!m.id)m.id=uid();S.mailing.push(absorbMailing(m))}bump()});
+    mlRetire(j.mailing);
     (j.pac||[]).forEach(x=>{const p=pnorm(x);if(!p.id)p.id=uid();const i=S.pac.findIndex(y=>y.id===p.id);if(i>=0){p.planId=S.pac[i].planId;S.pac[i]=p}else{p.planId=curPlan().id;S.pac.push(p)}});
     bump();ensurePlans();S.cibles.forEach(autoStage)}
   if(j.histo&&typeof j.histo==="object"){try{await hPutMany(new Map(Object.entries(j.histo)))}catch(e){}}
   lsSave();closeDrawer();render();
   const d=(a,b)=>a-b;
-  toast("Restauré · "+[pl(S.cibles.length,"cible"),pl(S.comptes.length,"compte")+(S.comptes.length>before.k?" (+"+d(S.comptes.length,before.k)+")":""),pl(S.actions.length,"action"),pl(S.mailing.length,"ligne")+" de mailing",pl(S.pac.length,"ligne")+" de PAC",S.reunions.length?pl(S.reunions.length,"réunion","réunions"):"",S.swot.length?pl(S.swot.length,"analyse SWOT","analyses SWOT"):""].filter(Boolean).join(" · "));
+  toast("Restauré · "+[pl(S.cibles.length,"cible"),pl(S.comptes.length,"compte")+(S.comptes.length>before.k?" (+"+d(S.comptes.length,before.k)+")":""),pl(S.actions.length,"action"),pl(S.pac.length,"ligne")+" de PAC",S.reunions.length?pl(S.reunions.length,"réunion","réunions"):"",S.swot.length?pl(S.swot.length,"analyse SWOT","analyses SWOT"):""].filter(Boolean).join(" · "));
 }
 function exportMenu(){
   const rows=[["Compte","Type","Secteur","Département","Contact principal","Fonction","Téléphone","E-mail","Agence","BU d'origine","Apporteur","Source","Campagne","Diagnostics visés","Potentiel annuel (€)","Priorité","Étape","Motif sans suite","Prochaine action","Quoi","Visites réalisées","Opportunité","Montant opp. (€)","Statut opp.","N° devis","Notes"]]
@@ -36,7 +35,6 @@ function exportMenu(){
   const yy=new Date().getFullYear(),y0s=String(yy-1),y1s=String(yy);
   const krows=[["Compte","Groupe","Type","Famille","Segment","Typologie","Contrat cadre","Statut","CA facturé "+y0s+" (€)","CA facturé "+y1s+" (€)","Devis en attente (€)","Département","Ville","Agence","Apporteur","Contacts","Campagnes","Dernier contact","Prochaine action","Quoi"]].concat(S.comptes.map(k=>{const n=nextOf(k.id),l=lastOf(k.id),h=k.histo;return [k.nom,grpName(k)||(isGrp(k)?"(tête de groupe)":""),k.type,FNOM[famOf(k)]||"",k.segment,k.typologie,k.contrat?"Oui":"",h?(HST[h.st]||[""])[0]:"",h?hCA(k,y0s):"",h?hCA(k,y1s):"",h&&h.dv.n?h.dv.m:"",dLabel(k.dept),k.ville,k.agence,k.apporteur,ctOf(k.id).length,cibOf(k.id).map(c=>c.campagne).join(", "),l?fdate(l.date):"",n?fdate(n.date):"",n?n.objet:""]}));
   const crows=[["Compte","Contact","Fonction","Téléphone","E-mail","Principal","Notes"]].concat(S.contacts.map(c=>{const k=kOf(c.compteId)||{};return [k.nom,c.nom,c.fonction,c.tel,c.mail,c.principal?"Oui":"",c.notes]}));
-  const mrows=[["Envoyé","Date d'envoi","Relance le","Relance faite","Commentaire","Client","Typologie","Famille","Contact","E-mail","Agence","Apporteur","Liste","Envoyer ?","Point d'attention"]].concat(S.mailing.map(m=>[m.envoye?"Oui":"Non",fdate(m.dateEnvoi),fdate(m.relance),fdate(m.relanceFaite),m.commentaire,m.client,m.typologie,m.famille,m.contact,m.mail,m.agence,m.apporteur,m.liste,m.envoyer,m.attention]));
   let hasBk=false;try{hasBk=!!localStorage.getItem(BK_KEY)}catch(e){}
   const lb=S.settings.lastBackup;
   const d=$("#drawer");
@@ -54,7 +52,7 @@ function exportMenu(){
   '<button class="btn" type="button" id="exA">Actions · '+pl(S.actions.length,"ligne")+'</button>'+
   '<button class="btn" type="button" id="exK">Comptes · '+pl(S.comptes.length,"ligne")+'</button>'+
   '<button class="btn" type="button" id="exT">Contacts · '+pl(S.contacts.length,"ligne")+'</button>'+
-  (S.mailing.length?'<button class="btn" type="button" id="exM">Mailing · '+pl(S.mailing.length,"ligne")+'</button>':'')+'</div>'+
+  '</div>'+
   '<div style="display:flex;flex-direction:column;gap:8px"><span class="lbl">Doublons de cibles</span><button class="btn" type="button" data-act="dupmenu">Vérifier les doublons</button><p class="hint">Même compte dans le même département : l\'application garde la fiche la plus avancée et la complète avec les autres.</p></div>'+
   '<div id="exBox" class="addv" hidden><p class="hint" id="exMsg"></p><textarea id="exOut" class="exout" readonly></textarea><div class="bar"><button class="btn primary" type="button" id="exCopy">Copier</button></div></div>'+
   '<div class="addv"><span class="lbl">Restaurer une sauvegarde</span><p class="hint">Choisissez un fichier de sauvegarde (V2 ou V3), ou collez son texte. Les éléments de la sauvegarde sont ajoutés, ou remplacés s\'ils existent déjà ; rien n\'est supprimé.</p><input type="file" id="imJ" accept=".json,.txt,application/json,text/plain"><textarea id="imTxt" class="exout" placeholder="Coller ici le texte de la sauvegarde"></textarea><div class="bar"><button class="btn" type="button" id="imBtn">Restaurer</button></div></div>'+
@@ -70,7 +68,6 @@ function exportMenu(){
   $("#exA").onclick=()=>offer("Registre_actions_"+stamp+".csv",csv(arows),tsv(arows));
   $("#exK").onclick=()=>offer("Registre_comptes_"+stamp+".csv",csv(krows),tsv(krows));
   $("#exT").onclick=()=>offer("Registre_contacts_"+stamp+".csv",csv(crows),tsv(crows));
-  const em=$("#exM");if(em)em.onclick=()=>offer("Mailing_"+stamp+".csv",csv(mrows),tsv(mrows));
   $("#exCopy").onclick=async()=>{const t=$("#exOut");t.focus({preventScroll:true});t.select();
     try{await navigator.clipboard.writeText(t.value);toast("Copié")}
     catch(e){try{if(document.execCommand("copy")){toast("Copié");return}}catch(_){}toast("Le texte est sélectionné : faites Ctrl+C.")}};

@@ -6,7 +6,7 @@
 document.addEventListener("click",async e=>{
   /* Cases à cocher de la liste des cibles : ne pas ouvrir la fiche */
   if(e.target.closest&&e.target.closest("#listWrap .pickl")){pickClick(e);return}
-  const t=e.target.closest("button,a[data-kopen],[data-aid],[data-mopen],[data-cday],[data-cib],[data-pid],tr[data-id],tr[data-kid],[data-act]");if(!t)return;
+  const t=e.target.closest("button,a[data-kopen],[data-aid],[data-cday],[data-cib],[data-pid],tr[data-id],tr[data-kid],[data-act]");if(!t)return;
   const d=t.dataset;
   /* Fenêtre modale ouverte : ses propres boutons d'abord */
   if(d.act==="mclose"){closeModal();return}
@@ -42,7 +42,6 @@ document.addEventListener("click",async e=>{
   if(d.cibnew){openDrawer(null,{compteId:d.cibnew});return}
   if(d.cib){openDrawer(d.cib);return}
   if(d.done){e.stopPropagation();await toggleDone(d.done);return}
-  if(d.mrel){e.stopPropagation();relanceFaite(d.mrel);return}
   if(d.anew){
     let kid=d.k||"",cid=d.c||"";
     if(D&&t.closest("#drawer")){if(!(await doSave(true)))return;kid=D.compteId;cid=D.id}
@@ -52,9 +51,6 @@ document.addEventListener("click",async e=>{
   if(d.act==="tlall"){const k=kOf(S.kid);if(!k)return;const ids=actOf(k.id).concat(grpTlIds(k)).filter(a=>a.statut!=="afaire"&&(a.details||a.cr||a.suite)).map(a=>"a"+a.id);const all=ids.every(x=>TLO.has(x));ids.forEach(x=>all?TLO.delete(x):TLO.add(x));renderCompte();return}
   if(d.act==="rvedit"&&RV){const id=RV.id;openAction({id});return}
   if(d.aid&&!t.matches("button.ck")){closeModal();viewAction(d.aid);return}
-  if(d.mopen){mEditMenu(d.mopen);return}
-  if(d.relday){MUI.view="rel";showTab("mailing");return}
-  if(d.mailday){MUI.view="env";MUI.lim=200;showTab("mailing");return}
   if(d.cday){openAction({type:"visite",date:d.cday,compteId:S.tab==="compte"?S.kid:""});return}
   /* Calendrier */
   if(d.cmode){const k=d.cal;UI.cal[k].mode=d.cmode;if(k==="agenda")UI.ag.vue=d.cmode;uiSave();render();return}
@@ -64,7 +60,6 @@ document.addEventListener("click",async e=>{
   if(d.agv){UI.ag.vue=d.agv;if(d.agv!=="liste")UI.cal.agenda.mode=d.agv;uiSave();render();return}
   if(d.act==="agmore"){UI.ag.lim+=250;render();return}
   if(d.act==="agnodate"){UI.ag.f="nodate";UI.ag.vue="liste";uiSave();showTab("agenda");return}
-  if(d.act==="mrelview"){MUI.view="rel";MUI.lim=200;showTab("mailing");return}
   if(d.act==="migok"){if(S.settings.migrationV3)S.settings.migrationV3.vu=true;lsSave();render();return}
   if(d.act==="backup"){await doBackup();return}
   if(d.act==="export"){exportMenu();return}
@@ -99,28 +94,6 @@ document.addEventListener("click",async e=>{
     if(!t.classList.contains("armed")){t.classList.add("armed","danger");t.textContent="Confirmer la suppression des exemples";return}
     S.cibles=S.cibles.filter(c=>!c.exemple);bump();commit();toast("Exemples supprimés");return}
   if(d.act==="close"){closeDrawer();return}
-  /* Mailing */
-  if(d.mview){MUI.view=d.mview;MUI.lim=200;renderMKpis();renderMList();return}
-  if(d.act==="mimport"){mImportMenu();return}
-  if(d.act==="mnew"){mEditMenu(null);return}
-  if(d.medit){mEditMenu(d.medit);return}
-  if(d.act==="mesave"){await mSaveEdit();return}
-  if(d.act==="medel"){await mDeleteEdit(t);return}
-  if(d.act==="meopen"){const ex=S.mailing.find(x=>x.id===d.id);if(!ex||!ME)return;mReadEdit();const typed=ME,m=clone(ex);
-    if(typed.envoye&&!m.envoye){m.envoye=true;m.dateEnvoi=typed.dateEnvoi||todayISO();m.relance=m.relance||typed.relance}
-    if(typed.commentaire&&!String(m.commentaire).includes(typed.commentaire))m.commentaire=[m.commentaire,typed.commentaire].filter(Boolean).join(" · ");
-    ["contact","typologie","famille","agence","apporteur","appel","accroche","attention"].forEach(k=>{if(!m[k]&&typed[k])m[k]=typed[k]});
-    const changed=JSON.stringify(m)!==JSON.stringify(ex);ME=m;meNew=false;meDel=false;mDrawEdit();
-    toast(changed?"Fiche existante ouverte avec votre saisie : vérifiez, puis Enregistrer.":"Fiche existante ouverte.");return}
-  if(d.act==="mimpgo"){await mImportGo();return}
-  if(d.act==="mcopy"){await mCopyAddresses();return}
-  if(d.act==="mmark"){await mMarkCopied();return}
-  if(d.act==="mnoteclose"){MUI.copied=null;MUI.showCopy="";renderMNote();return}
-  if(d.act==="mmore"){MUI.lim+=200;renderMList();return}
-  if(d.act==="mexport"){exportMenu();return}
-  if(d.mrelok){const m=S.mailing.find(x=>x.id===d.mrelok);if(m){m.relanceFaite=todayISO();mPersist(m);renderMKpis();renderMList();toast("Relance notée comme faite")}return}
-  if(d.mcp!=null){const m=mById(t.closest("tr[data-mid]")),tp=m&&mTpl(m);if(!tp)return;
-    try{await navigator.clipboard.writeText(tp.corps);toast("Texte du mail copié · objet : "+tp.objet)}catch(e2){toast("Copie bloquée ici : utilisez le bouton Mail.")}return}
   if(d.act==="dupmenu"){dupMenu();return}
   if(d.act==="dupgo"){await dupGo();return}
   if(d.act==="dupundo"){await dupUndo();return}
@@ -202,14 +175,14 @@ document.addEventListener("keydown",e=>{
   if(e.target&&e.target.id==="am-k"&&kcKey(e))return;
   if(e.key==="Escape"&&!$("#modal").hidden){closeModal();return}
   if(e.key==="Enter"&&e.target&&e.target.id==="cg-name"){e.preventDefault();cgRename();return}
-  if(e.key==="Escape"&&!$("#drawer").hidden){if(D||P||ME){stayOpen();return}closeDrawer();return}
+  if(e.key==="Escape"&&!$("#drawer").hidden){if(D||P){stayOpen();return}closeDrawer();return}
   if(e.key==="Enter"&&e.target.matches("tr[data-id]"))openDrawer(e.target.dataset.id);
   if(e.key==="Enter"&&e.target.matches("tr[data-kid]"))showTab("compte",e.target.dataset.kid);
   if(e.key==="Enter"&&e.target.matches("tr[data-pid]"))openPac(e.target.dataset.pid);
   if((e.key==="ArrowRight"||e.key==="ArrowLeft")&&e.target.matches("tr[data-id]")){e.preventDefault();toggleRow(e.target.dataset.id,e.key==="ArrowRight")}
 });
 /* Un clic à côté du panneau ne le ferme pas : seuls Enregistrer et Fermer le font */
-function stayOpen(){toast(D||ME?"La fiche reste ouverte : Enregistrer, ou Fermer.":"Pour quitter ce panneau : Fermer.");
+function stayOpen(){toast(D?"La fiche reste ouverte : Enregistrer, ou Fermer.":"Pour quitter ce panneau : Fermer.");
   const b=document.querySelector("#drawer .df .btn.primary")||document.querySelector('#drawer [data-act="close"]');if(b){b.classList.remove("nudge");void b.offsetWidth;b.classList.add("nudge")}}
 $("#scrim").addEventListener("click",stayOpen);
 /* Fenêtres déplaçables par l'en-tête ; double-clic pour recentrer */
