@@ -317,7 +317,7 @@ renderCompte=function(){const el=$("#view-compte"),k=kOf(S.kid);
     '<button class="btn" type="button" data-kedit="'+esc(k.id)+'">Modifier</button><button class="btn" type="button" data-kmore="'+esc(k.id)+'" aria-haspopup="menu" title="Plus d\'actions">'+CARET+'</button>';
   let h='<div class="page-h rec-crumb"><span class="crumb"><button type="button" data-nav="comptes">Comptes</button>›<span>'+esc(k.nom)+'</span></span></div>';
   h+=recHead("compte","Compte",esc(k.nom),tyTag(k.type)+grpTags(k)+(secteurOf(k)?'<span class="tag bu">'+esc(secteurOf(k))+'</span>':'')+(k.ville?'<span class="sub">'+esc(k.ville)+(k.dept?' ('+esc(k.dept)+')':'')+'</span>':'')+(k.contrat?'<span class="tag bu">Contrat cadre</span>':''),acts,
-    [["Famille",esc(FNOM[famOf(k)]||"")],["Téléphone",k.tel?'<a class="dl num" href="tel:'+esc(k.tel.replace(/[^\d+]/g,""))+'">'+esc(k.tel)+'</a>':""],["Agence",esc(k.agence)],
+    [["Famille",FNOM[famOf(k)]?esc(FNOM[famOf(k)]):'<button type="button" class="lk tc-lk" data-tcopen="k:'+esc(k.id)+'" title="Sans type de client, ce compte ne ressort pas dans les stats par famille">Type de client à renseigner</button>'],["Téléphone",k.tel?'<a class="dl num" href="tel:'+esc(k.tel.replace(/[^\d+]/g,""))+'">'+esc(k.tel)+'</a>':""],["Agence",esc(k.agence)],
      k.histo?["CA facturé "+k.histo.y1,esc(eur(hCA(k)))]:["CA connu",ca?esc(eur(ca)):""],["Dernier contact",la?esc(fdate(la.date))+' <span class="sub">'+esc(la.label)+'</span>':""],
      ["Prochaine action",n?'<span class="'+(n.date&&n.date<t?'late':'')+'">'+esc(n.date?fdate(n.date):"Sans date")+'</span> <span class="sub">'+esc(n.objet||ALBL[n.type]||"")+'</span>':""]]);
   const tab=RTAB.compte||"rel";

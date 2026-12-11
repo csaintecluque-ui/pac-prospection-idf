@@ -26,7 +26,13 @@ function famOf(k){if(!k)return "";if(k.famille&&FNOM[k.famille])return k.famille
 /* Famille déduite (typologie, ancienne liste clients, segment), utilisée tant qu'aucune famille n'est choisie sur le compte */
 function famAuto(k){if(!k)return "";const t=FAM_BY_TYPO[nh(k.typologie)];if(t)return t;
   const lf=k.antListe&&k.antListe.famille;if(lf){const f=FAMILLES.find(x=>nh(x[1])===nh(lf));if(f)return f[0]}
-  return SEG2FAM[k.segment]||""}
+  const sf=SEG2FAM[k.segment];if(sf)return sf;
+  /* V4.2.3 : typologie saisie librement (« Foncière », « Bailleur »…) reconnue par mots-clés */
+  const tf=k.typologie&&typeof tcTypoFam==="function"?tcTypoFam(k.typologie):"";if(tf)return tf;
+  /* V4.2.3 : un site sans type prend la famille de son groupe */
+  const g=k.groupeId&&k.groupeId!==k.id?kOf(k.groupeId):null;
+  if(g&&g.id!==k.id&&g.groupeId!==k.id){if(g.famille&&FNOM[g.famille])return g.famille;return FAM_BY_TYPO[nh(g.typologie)]||SEG2FAM[g.segment]||(g.typologie&&typeof tcTypoFam==="function"?tcTypoFam(g.typologie):"")||""}
+  return ""}
 
 /* Pièces : étapes du logiciel de facturation */
 const ETP={"FACTURE COMPTABILISEE":"FC","FACTURE VALIDEE":"FV","FACTURE":"FA","FACTURE D'AVOIR":"AV","DEVIS":"DV","DEVIS REJETE":"DR","COMMANDE":"CO","BON DE LIVRAISON":"BL","PROFORMA":"PF","DEMANDE D'AVOIR":"DA"};

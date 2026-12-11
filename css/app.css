@@ -1789,3 +1789,27 @@ body.mob #mob{overflow-x:hidden}
 .kg-o.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
 .kg-o.on b{color:var(--accent)}
 .ga-new.on{box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+
+/* ---------- Type de client (V4.2.3) ---------- */
+.dv-tc{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.dv-tc select{max-width:100%}
+.dv-tc .hint{margin:0}
+.notice.tc-n{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.notice.tc-n .grow{flex:1;min-width:240px}
+.lk.tc-lk{color:var(--warn);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.tc-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.tc-top input{flex:1;min-width:180px}
+.tc-all{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.tc-all select{width:230px}
+.tc-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.tc-r{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.tc-r:first-child{border-top:0}
+.tc-r[hidden]{display:none}
+.tc-r.chg{background:var(--accent-soft)}
+.tc-r .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.tc-r .grow b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-r .grow .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-r select{width:280px;flex:none}
+.tc-sg{flex:none;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)}
+.tc-sg[hidden]{display:none}
+@media (max-width:640px){.tc-r{flex-wrap:wrap}.tc-r select{width:100%}.tc-all select{width:100%}}
