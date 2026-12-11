@@ -33,6 +33,8 @@ function dvSum(d){const r={presta:0,prel:0,est:0,def:0,tot:0,real:0,n:d.lignes.l
     if(l.faite){r.real+=lTot(l);r.nf++}});
   r.tot=r.presta+r.prel;r.reste=d.statut==="accepte"?r.tot-r.real:0;return r}
 const dvLive=d=>d.statut!=="refuse"&&d.statut!=="sansuite";
+/* V4.1 · Commande sans devis (n° BC…, importée de l'export Excel) : toujours « acceptée », elle ne compte pas dans les taux de transformation */
+const dvCmd=d=>/^BC/i.test(String(d.numero||"").trim());
 const dvSortD=(a,b)=>(b.date||"").localeCompare(a.date||"")||String(b.majLe||"").localeCompare(String(a.majLe||""));
 const dvOf=kid=>S.devis.filter(d=>d.compteId===kid).sort(dvSortD);
 const dvAge=d=>d.date?Math.max(0,Math.round((Date.parse(todayISO())-Date.parse(d.date))/864e5)):null;
@@ -58,7 +60,7 @@ function dvTags(d,max){const L=d.lignes;
 function dvRealHTML(d,s){if(d.statut!=="accepte"&&!s.nf)return '<span class="sub">—</span>';
   return '<div class="dv-rm"><span class="num">'+s.nf+' / '+s.n+'</span><div class="meter"><b style="width:'+(s.n?s.nf/s.n*100:0)+'%;background:var(--ok)"></b></div>'+(s.nf?'<span class="sub">'+eur(s.real)+' réalisé</span>':'')+'</div>'}
 function dvKpis(B){const X=B.map(d=>[d,dvSum(d)]),sum=(f,g)=>X.reduce((a,[d,s])=>a+(f(d,s)?g(d,s):0),0),cnt=f=>X.filter(([d,s])=>f(d,s)).length;
-  const dec=d=>d.statut==="accepte"||!dvLive(d),acc=cnt(d=>d.statut==="accepte"),n=cnt(dec),accM=sum(d=>d.statut==="accepte",(d,s)=>s.tot),decM=sum(dec,(d,s)=>s.tot);
+  const dec=d=>(d.statut==="accepte"||!dvLive(d))&&!dvCmd(d),acc=cnt(d=>d.statut==="accepte"&&!dvCmd(d)),n=cnt(dec),accM=sum(d=>d.statut==="accepte"&&!dvCmd(d),(d,s)=>s.tot),decM=sum(dec,(d,s)=>s.tot);
   return {att:cnt(d=>d.statut==="attente"),attM:sum(d=>d.statut==="attente",(d,s)=>s.tot),acc,accM,taux:n?Math.round(acc/n*100):null,tauxM:decM?Math.round(accM/decM*100):null,
     real:sum(()=>true,(d,s)=>s.real),nf:sum(()=>true,(d,s)=>s.nf),reste:sum(d=>d.statut==="accepte",(d,s)=>s.reste),todo:cnt(d=>dvToDo(d)),
     est:sum(dvLive,(d,s)=>s.est),estD:cnt((d,s)=>dvLive(d)&&s.estN>0),def:sum(dvLive,(d,s)=>s.def),rel:cnt(dvRel),tot:sum(()=>true,(d,s)=>s.tot),bro:cnt(d=>d.statut==="brouillon"),
@@ -75,7 +77,7 @@ function dvSynth(K,per,tile,extra){const pc=v=>K.emisM?Math.round(v/K.emisM*100)
   const bar=K.emisM?'<div class="dv-rep"><div class="dv-bar" role="img" aria-label="Répartition du montant émis : gagnés '+pc(K.accM)+' %, perdus '+pc(perM)+' %, en attente '+pc(K.attM)+' %">'+
     '<i class="g" style="width:'+w(K.accM)+'%"></i><i class="p" style="width:'+w(perM)+'%"></i><i class="a" style="width:'+w(K.attM)+'%"></i></div>'+
     '<div class="dv-barl"><span><i class="g"></i>Gagnés '+pc(K.accM)+' %</span><span><i class="p"></i>Perdus '+pc(perM)+' %</span><span><i class="a"></i>En attente '+pc(K.attM)+' %</span>'+
-    (K.taux!=null?'<span class="grow" title="Gagnés ÷ (gagnés + refusés + sans suite) : les devis en attente ne comptent pas">Transformation des devis décidés : <b>'+K.tauxM+' %</b> en montant · <b>'+K.taux+' %</b> en nombre</span>':'')+'</div></div>':'';
+    (K.taux!=null?'<span class="grow" title="Devis gagnés ÷ (gagnés + refusés + sans suite) : les devis en attente et les commandes sans devis ne comptent pas">Transformation des devis décidés (hors commandes sans devis) : <b>'+K.taux+' %</b> en nombre · <b>'+K.tauxM+' %</b> en montant</span>':'')+'</div></div>':'';
   return {tiles:h,bar}}
 function dvPer(){const U=DVUI,a=U.an.slice().sort(),f=U.mo.length||U.pr.length||U.cl.length||U.dp.length||nh(U.q);
   return (a.length?(a.length>2?a.length+" années":a.join(", ")):"toutes années")+(f?" (filtrés)":"")}
@@ -153,7 +155,7 @@ function dvCHead(G){const open=dvGOpen(G.key,G.def),k=G.k,X=G.items.map(d=>[d,dv
     '<td><b class="num">'+G.items.length+'</b> <span class="sub">dossier'+(G.items.length>1?'s':'')+'</span>'+(G.last?'<div class="sub">dernier le '+fdate(G.last)+'</div>':'')+'</td>'+
     '<td class="r"><b class="num dv-ctot'+(est?' est':'')+'">'+eur(G.tot)+'</b><div class="sub">montant global HT</div></td>'+
     '<td><div class="dv-cst">'+(acc.length?'<span class="pill dvs-accepte">'+acc.length+' · '+eur(sm(acc))+'</span>':'')+(att.length?'<span class="pill dvs-attente">'+att.length+' · '+eur(sm(att))+'</span>':'')+(lost.length?'<span class="pill dvs-refuse">'+lost.length+' · '+eur(sm(lost))+'</span>':'')+(av?'<span class="dv-av">'+av+' avoir'+(av>1?'s':'')+'</span>':'')+
-      (dec?'<div class="sub">transfo '+Math.round(acc.length/dec*100)+' % (nb) · '+Math.round(sm(acc)/Math.max(1,sm(acc)+sm(lost))*100)+' % (€)</div>':'')+'</div></td>'+
+      (()=>{const aD=acc.filter(([d])=>!dvCmd(d)),dD=aD.length+lost.length;return dD?'<div class="sub">transfo devis '+Math.round(aD.length/dD*100)+' % (nb) · '+Math.round(sm(aD)/Math.max(1,sm(aD)+sm(lost))*100)+' % (€)</div>':''})()+'</div></td>'+
     '<td>'+(acc.length||real?'<div class="dv-rm"><span class="num">'+eur(real)+'</span><div class="meter"><b style="width:'+(sm(acc)?Math.min(100,real/sm(acc)*100):0)+'%;background:var(--ok)"></b></div><span class="sub">réalisé</span></div>':'<span class="sub">—</span>')+
       (k?'<button type="button" class="more dv-kf" data-kopen="'+esc(k.id)+'">Fiche compte</button>':'')+'</td></tr>'}
 function dvGHead(G,lvl){const open=dvGOpen(G.key,G.def),X=G.items.map(d=>[d,dvSum(d)]),tot=X.reduce((a,[,s])=>a+s.tot,0),n=s=>G.items.filter(d=>d.statut===s).length;

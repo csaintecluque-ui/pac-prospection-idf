@@ -429,3 +429,19 @@ table.cpl-t th{font:600 12px var(--f-ui);letter-spacing:0;text-transform:none}
 .rp-body .lx-svg{max-width:720px}
 .rec-h .lk,.rec-hl .lk{color:var(--accent)}
 .lv-t td:first-child .lk.strong{display:block;max-width:440px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* V4.1 · Synthèse et taux */
+.rp-syn{display:flex;flex-direction:column;gap:10px}
+.rp-tx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rp-tx div{display:flex;flex-direction:column;gap:2px;background:var(--surface-2);border-radius:4px;padding:10px 12px}
+.rp-tx span{font-size:12px;color:var(--muted)}
+.rp-tx b{font:300 28px/1.15 var(--f-ui)}
+.rp-syn tr.tot td{font-weight:700}
+.rp-syn tr.sub2 td{color:var(--muted);font-size:12.5px}
+.rp-ind{padding-left:18px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:-1px}
+.sw-won{background:var(--ok)}.sw-lost{background:var(--bad)}.sw-att{background:var(--warn)}
+.rp-split{font-size:12px;color:var(--muted)}
+.lx-st span+span{font-size:11.5px}
+.lx-st b small{font-size:12px;color:var(--muted);font-weight:400}
+.pv-t{min-width:1180px}

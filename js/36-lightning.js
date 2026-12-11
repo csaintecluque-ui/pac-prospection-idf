@@ -69,7 +69,7 @@ function lxPerf(){const y=String(new Date().getFullYear()),t=todayISO(),cm=+t.sl
   const M=typeof anMonths==="function"?anMonths(y):Array.from({length:12},()=>({accM:0}));
   const pend=Array(12).fill(0);S.devis.forEach(d=>{if(d.statut==="attente"&&(d.date||"").slice(0,4)===y){const m=+d.date.slice(5,7)-1;if(m>=0)pend[m]+=dvSum(d).tot}});
   const won=[],tot=[];let a=0,b=0;for(let i=0;i<cm;i++){a+=M[i].accM||0;b+=pend[i];won.push(a);tot.push(a+b)}
-  const wonY=won[won.length-1]||0,pendY=tot[tot.length-1]-wonY;
+  const wonY=won[won.length-1]||0,pendY=tot[tot.length-1]-wonY,sm=f=>M.reduce((a,x)=>a+(x[f]||0),0),lostN=sm("lost"),lostM=sm("lostM"),aD=sm("accD"),aDM=sm("accDM"),cmdM=sm("accM")-aDM,pc=(a,b)=>b?Math.round(a/b*100)+" %":"–";
   const W=720,H=220,L=58,R=84,T=12,B=26,pw=W-L-R,ph=H-T-B,hi=Math.max(obj,...tot,1)*1.04,stp=lxNice(hi/4),nt=Math.max(1,Math.ceil(hi/stp)),max=stp*nt,X=i=>L+pw*(i+.5)/12,Y=v=>T+ph-(v/max)*ph;
   let s='<svg class="lx-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Devis '+y+' : '+esc(eur(wonY))+' gagnés, '+esc(eur(pendY))+' en attente'+(obj?', objectif '+esc(eur(obj)):'')+'">';
   for(let k=0;k<=nt;k++){const v=stp*k,yy=Y(v);s+='<line class="'+(k?'gl':'ax')+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+esc(lxK(v))+'</text>'}
@@ -85,7 +85,8 @@ function lxPerf(){const y=String(new Date().getFullYear()),t=todayISO(),cm=+t.sl
   for(let i=0;i<cm;i++)s+='<rect class="hit" data-lxc="perf" data-lxi="'+i+'" x="'+(L+pw*i/12)+'" y="'+T+'" width="'+(pw/12)+'" height="'+ph+'"/>';
   s+='</svg>';
   LXD.perf={kind:"line",xs:LX_MOIS.map((_,i)=>X(i)),lbl:LX_MOIS.map(m=>m+" "+y),rows:i=>[["var(--lx-s1)","Gagné (cumul)",eur(won[i])],["var(--lx-s2)","Gagné + en attente",eur(tot[i])]].concat(obj?[["dash","Objectif",eur(obj)]]:[])};
-  const st='<div class="lx-st"><div><span>Gagné '+y+'</span><b>'+esc(eur(wonY))+'</b></div><div><span>En attente</span><b>'+esc(eur(pendY))+'</b></div>'+
+  const st='<div class="lx-st"><div><span>Gagné '+y+'</span><b>'+esc(eur(wonY))+'</b>'+(cmdM?'<span>dont '+esc(eur(cmdM))+' de commandes sans devis</span>':'')+'</div><div><span>Perdu '+y+'</span><b>'+esc(eur(lostM))+'</b><span>'+esc(pl(lostN,"devis","devis"))+'</span></div><div><span>En attente</span><b>'+esc(eur(pendY))+'</b></div>'+
+    '<div><span>Transformation des devis</span><b>'+pc(aD,aD+lostN)+' <small>en nombre</small> · '+pc(aDM,aDM+lostM)+' <small>en montant</small></b></div>'+
     '<div><span>Objectif</span><b>'+(obj?esc(eur(obj)):'<button type="button" class="more" data-nav="analyse">Fixer un objectif</button>')+'</b></div>'+(obj?'<div><span>Atteint</span><b>'+Math.round(wonY/obj*100)+' %</b></div>':'')+'</div>';
   const lg='<div class="lx-lg"><span><i style="--lxk:var(--lx-s1)"></i>Gagné (cumul)</span><span><i style="--lxk:var(--lx-s2)"></i>Gagné + en attente</span>'+(obj?'<span><i class="dash"></i>Objectif</span>':'')+'</div>';
   const dt=lxDt(["Mois","Gagné (cumul)","Gagné + en attente"],won.map((v,i)=>[LX_MOIS[i]+" "+y,eur(v),eur(tot[i])]));
