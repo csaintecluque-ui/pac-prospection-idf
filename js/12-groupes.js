@@ -104,9 +104,20 @@ function gaDraw(){const box=$("#gaL");if(!box||!GA)return;const w=nh(GA.q).split
   const nwRow=(n,i)=>'<label class="ga-o"><input type="checkbox" data-ganw="'+i+'" checked><span><b>'+esc(n)+'</b><span class="sub">nouveau compte, créé à l\'enregistrement</span></span></label>';
   box.innerHTML=(qn&&!dup?'<button type="button" class="ga-new" data-gact="ganew">'+I_PLUS+'<span>Créer le site « <b>'+esc(qn)+'</b> »</span></button>':'')+
     (sel.length||GA.nw.length?'<div class="ga-h">Sites cochés · '+(sel.length+GA.nw.length)+'</div>'+GA.nw.map(nwRow).join("")+sel.map(row).join(""):'')+
+    (sug=>sug.length?'<div class="ga-h" style="display:flex;align-items:center;gap:8px">Suggestions · mêmes contacts · '+sug.length+'<span class="grow"></span><button type="button" class="more" data-gasugall="1" style="text-transform:none;letter-spacing:0">Tout cocher</button></div>'+sug.slice(0,40).map(x=>row(x.k).replace('</span></span></label>',' · '+esc(x.w)+'</span></span></label>')).join(""):'')(gaSugg(GA.g).filter(x=>!GA.sel.has(x.k.id)))+
     (w.length?'<div class="ga-h">Comptes trouvés · '+hits.length+'</div>'+(hits.length?hits.slice(0,80).map(row).join("")+(hits.length>80?'<p class="hint" style="padding:6px 10px">'+(hits.length-80)+' autres : précisez la recherche.</p>':''):'<p class="hint" style="padding:6px 10px">Aucun autre compte ne correspond.</p>')
       :(sel.length||GA.nw.length?'':'<p class="hint" style="padding:8px 10px">Tapez le nom d\'un site : existant pour le cocher, nouveau pour le créer.</p>'));
   gaCount()}
+/* Comptes qui partagent un contact (même nom, dans n'importe quel ordre) ou un domaine e-mail pro avec le groupe ou ses sites */
+const GA_GEN=/^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|orange|wanadoo|free|sfr|neuf|laposte|icloud|me|aol|bbox|numericable|club-internet)\./;
+const gaNm=n=>nh(n).split(" ").filter(Boolean).sort().join(" ");
+const gaDom=m=>{const x=/@([^@\s>]+)\s*$/.exec(String(m||"").trim().toLowerCase());return x&&!GA_GEN.test(x[1])?x[1]:""};
+function gaSugg(gid){const ids=new Set([gid].concat(sitesOf(gid).map(x=>x.id))),names=new Set(),doms=new Set();
+  S.contacts.forEach(c=>{if(!ids.has(c.compteId))return;const n=gaNm(c.nom);if(n.length>=5&&n.includes(" "))names.add(n);const d=gaDom(c.mail);if(d)doms.add(d)});
+  if(!names.size&&!doms.size)return [];const why=new Map();
+  S.contacts.forEach(c=>{if(ids.has(c.compteId))return;const k=kOf(c.compteId);if(!k||isGrp(k)||/sans compte/i.test(k.nom))return;
+    if(names.has(gaNm(c.nom)))why.set(k.id,"contact "+(c.nom||c.mail));else{const d=gaDom(c.mail);if(d&&doms.has(d)&&!why.has(k.id))why.set(k.id,"e-mail @"+d)}});
+  return [...why].map(([id,w])=>({k:kOf(id),w})).filter(x=>x.k).sort((a,b)=>byNom(a.k,b.k))}
 function gaCount(){const n=$("#gaN");if(n&&GA){const c=GA.sel.size+GA.nw.length;n.textContent=pl(c,"site")+" coché"+(c>1?"s":"")}}
 function gaNew(){if(!GA)return;const n=String(GA.q||"").trim();if(!n)return;const ex=findCompte(n);
   if(ex){if(ex.id===GA.g){toast("C'est le nom du groupe : donnez un nom au site (ex. "+n+" Massy).");return}GA.sel.add(ex.id)}else if(!GA.nw.some(x=>nh(x)===nh(n)))GA.nw.push(n);
@@ -235,6 +246,68 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
 document.addEventListener("change",e=>{const t=e.target;if(!GSM||!t.matches)return;
   if(t.matches("input[data-gson]")){const s=GSM.L[+t.dataset.gson];s.on=t.checked;t.closest(".gsm").classList.toggle("off",!s.on);gsmCount();return}
   if(t.matches("input[data-gsm]")){const s=GSM.L[+t.dataset.gsm];t.checked?s.sel.add(t.dataset.id):s.sel.delete(t.dataset.id);gsmCount();return}});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-gasugall]");if(!t||!GA)return;gaSugg(GA.g).forEach(x=>GA.sel.add(x.k.id));gaDraw()});
 document.addEventListener("input",e=>{const t=e.target;if(!GSM||!t)return;
   if(t.id==="gsm-q"){GSM.q=t.value;gsmDraw();return}
   if(t.matches&&t.matches("input[data-gsn]")){GSM.L[+t.dataset.gsn].name=t.value}});
+
+/* ---------- Liste des comptes : sélection multiple, « Ajouter à un groupe », « Retirer de leur groupe » ---------- */
+const KSEL=new Set();
+function kselBar(){const n=[...KSEL].filter(id=>kOf(id)).length;if(!n)return "";
+  return '<div class="ksel-bar" id="kselBar"><b>'+pl(n,"compte sélectionné","comptes sélectionnés")+'</b><button class="btn primary" type="button" data-kselact="grp">'+I_PLUS+'Ajouter à un groupe…</button>'+
+    ([...KSEL].some(id=>{const k=kOf(id);return k&&grpOf(k)})?'<button class="btn ghost" type="button" data-kselact="ungrp">Retirer de leur groupe</button>':'')+
+    '<span class="grow"></span><button class="more" type="button" data-kselact="clear">Tout désélectionner</button></div>'}
+function kselRefresh(){const v=$("#view-comptes");if(!v)return;const old=$("#kselBar"),html=kselBar();
+  if(old){if(html)old.outerHTML=html;else old.remove()}else if(html){const lw=v.querySelector(".list-wrap");if(lw)lw.insertAdjacentHTML("beforebegin",html)}
+  const all=v.querySelector("input[data-kselall]"),boxes=[...v.querySelectorAll("input[data-ksel]")];if(all){all.checked=boxes.length>0&&boxes.every(b=>b.checked);all.indeterminate=!all.checked&&boxes.some(b=>b.checked)}}
+/* Cases à cocher de la liste : n'ouvrent pas la fiche du compte */
+document.addEventListener("click",e=>{const t=e.target;if(!t||!t.closest)return;const lb=t.closest("#view-comptes .ksel");if(!lb)return;e.stopPropagation();
+  if(!t.matches("input"))return;
+  if(t.dataset.kselall!=null){document.querySelectorAll("#view-comptes input[data-ksel]").forEach(b=>{b.checked=t.checked;t.checked?KSEL.add(b.dataset.ksel):KSEL.delete(b.dataset.ksel)})}
+  else if(t.dataset.ksel!=null){t.checked?KSEL.add(t.dataset.ksel):KSEL.delete(t.dataset.ksel)}
+  kselRefresh()},true);
+let KG=null;
+function kgOpen(){const L=[...KSEL].map(kOf).filter(Boolean);if(!L.length)return;
+  /* Groupe proposé : celui d'un des comptes cochés, ou un compte coché qui a déjà des sites */
+  const cand=[];L.forEach(k=>{const g=isGrp(k)?k:grpOf(k);if(g&&!cand.includes(g))cand.push(g)});
+  KG={q:"",pick:cand.length===1?cand[0].id:"",nw:"",cand};
+  showModal(mHead("Groupe","Ajouter "+pl(L.length,"compte")+" à un groupe")+
+   '<div class="db"><p class="hint" style="margin:0">'+esc(L.slice(0,6).map(k=>k.nom).join(", ")+(L.length>6?"… (+"+(L.length-6)+")":""))+'</p>'+
+   '<div class="f"><label class="lbl" for="kg-q">Groupe</label><input type="search" id="kg-q" placeholder="Nom du groupe (ex. TIM HOTEL), existant ou nouveau" autocomplete="off"></div><div id="kgL" class="ga-l"></div>'+
+   '<p class="hint" style="margin:0">Un compte déjà rattaché à un autre groupe change de groupe. Un compte qui a ses propres sites reste tête de son groupe.</p></div>'+
+   '<div class="df"><span class="grow"></span><button class="btn" type="button" data-act="mclose">Annuler</button><button class="btn primary" type="button" data-kgok="1" id="kgOk">Ajouter</button></div>',"kgrp");
+  kgDraw();setTimeout(()=>{const f=$("#kg-q");if(f)f.focus({preventScroll:true})},40)}
+function kgDraw(){const box=$("#kgL");if(!box||!KG)return;const q=nh(KG.q),qn=String(KG.q||"").trim();
+  const opt=(k,sub)=>'<button type="button" class="kg-o'+(KG.pick===k.id?' on':'')+'" data-kgpick="'+esc(k.id)+'"><b>'+esc(k.nom)+'</b><span class="sub">'+esc(sub)+'</span></button>';
+  const gsub=k=>isGrp(k)?"groupe · "+pl(sitesOf(k.id).length,"site"):[k.ville,k.type].filter(Boolean).join(" · ")||"compte";
+  let h="";
+  if(KG.cand.length&&!q)h+='<div class="ga-h">Groupe des comptes cochés</div>'+KG.cand.map(k=>opt(k,gsub(k))).join("");
+  const G=S.comptes.filter(k=>isGrp(k)&&!KG.cand.includes(k)&&(!q||nh(k.nom).includes(q))).sort(byNom);
+  const O=q?S.comptes.filter(k=>!isGrp(k)&&!grpOf(k)&&!KSEL.has(k.id)&&nh(k.nom).includes(q)).sort(byNom):[];
+  if(G.length)h+='<div class="ga-h">Groupes'+(q?'':' existants')+' · '+G.length+'</div>'+G.slice(0,q?40:12).map(k=>opt(k,gsub(k))).join("")+(!q&&G.length>12?'<p class="hint" style="padding:6px 10px">Tapez le nom pour voir les autres groupes.</p>':'');
+  if(O.length)h+='<div class="ga-h">Autres comptes, qui deviendront tête de groupe · '+O.length+'</div>'+O.slice(0,20).map(k=>opt(k,gsub(k))).join("");
+  if(qn&&!findCompte(qn))h+='<button type="button" class="ga-new'+(KG.nw?' on':'')+'" data-kgnew="1">'+I_PLUS+'<span>Créer le groupe « <b>'+esc(qn)+'</b> »</span></button>';
+  if(!h)h='<p class="hint" style="padding:8px 10px">Tapez le nom du groupe.</p>';
+  box.innerHTML=h;const g=KG.pick?kOf(KG.pick):null,b=$("#kgOk");
+  if(b){b.disabled=!g&&!KG.nw;b.textContent=g?"Ajouter au groupe « "+g.nom+" »":KG.nw?"Créer « "+KG.nw+" » et ajouter":"Ajouter"}}
+function kgApply(){if(!KG)return;let g=KG.pick?kOf(KG.pick):null;const L=[...KSEL].map(kOf).filter(Boolean);
+  if(!g&&KG.nw){const f=L[0]||{};g=ensureCompte(KG.nw,{type:f.type,segment:f.segment,typologie:f.typologie,famille:f.famille,agence:f.agence,origine:"groupe"})}
+  if(!g)return;const top=grpOf(g);if(top)g=top;
+  let add=0,moved=0;const heads=[];
+  L.forEach(k=>{if(k.id===g.id)return;if(isGrp(k)){heads.push(k.nom);return}if(k.groupeId===g.id)return;if(k.groupeId)moved++;k.groupeId=g.id;k.majLe=now();add++});
+  if(add&&g.groupeId){g.groupeId="";g.majLe=now()}
+  bump();grpRepair();KSEL.clear();KG=null;closeModal();KXO.add(g.id);commit();
+  toast((add?pl(add,"compte")+" ajouté"+(add>1?"s":"")+" au groupe « "+g.nom+" »"+(moved?" ("+moved+" changé"+(moved>1?"s":"")+" de groupe)":""):"Aucun compte à ajouter")+(heads.length?" · "+heads.join(", ")+" garde"+(heads.length>1?"nt":"")+" ses propres sites":""))}
+function kgUngroup(){const L=[...KSEL].map(kOf).filter(k=>k&&grpOf(k));if(!L.length)return;L.forEach(k=>{k.groupeId="";k.majLe=now()});bump();grpRepair();KSEL.clear();commit();
+  toast(pl(L.length,"compte")+" retiré"+(L.length>1?"s":"")+" de leur groupe")}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kselact],[data-kgpick],[data-kgnew],[data-kgok]");if(!t)return;const d=t.dataset;
+  if(d.kselact==="grp"){kgOpen();return}
+  if(d.kselact==="ungrp"){kgUngroup();return}
+  if(d.kselact==="clear"){KSEL.clear();document.querySelectorAll("#view-comptes input[data-ksel]").forEach(b=>{b.checked=false});kselRefresh();return}
+  if(!KG)return;
+  if(d.kgpick!=null){KG.pick=d.kgpick;KG.nw="";kgDraw();return}
+  if(d.kgnew!=null){KG.nw=String(KG.q||"").trim();KG.pick="";kgDraw();return}
+  if(d.kgok!=null){kgApply()}});
+document.addEventListener("input",e=>{if(KG&&e.target&&e.target.id==="kg-q"){KG.q=e.target.value;kgDraw()}});
+document.addEventListener("keydown",e=>{if(KG&&e.key==="Enter"&&e.target&&e.target.id==="kg-q"){e.preventDefault();const L=document.querySelectorAll("#kgL [data-kgpick]");
+  if(L.length===1){KG.pick=L[0].dataset.kgpick;KG.nw="";kgDraw()}else if(!L.length&&String(KG.q||"").trim()){KG.nw=String(KG.q).trim();KG.pick="";kgDraw()}}});
