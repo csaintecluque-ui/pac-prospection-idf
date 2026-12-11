@@ -1797,11 +1797,11 @@ body.mob #mob{overflow-x:hidden}
 .notice.tc-n{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
 .notice.tc-n .grow{flex:1;min-width:240px}
 .lk.tc-lk{color:var(--warn);font-weight:600;text-decoration:underline;text-underline-offset:2px}
-.tc-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.tc-top{flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
 .tc-top input{flex:1;min-width:180px}
 .tc-all{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
 .tc-all select{width:230px}
-.tc-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.tc-list{flex:none;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
 .tc-r{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
 .tc-r:first-child{border-top:0}
 .tc-r[hidden]{display:none}
