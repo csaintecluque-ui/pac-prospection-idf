@@ -26,8 +26,8 @@ function prTree(id){const seen=new Set([id]),out=[];
 function prSum(D,y){const r={n:0,acc:0,accM:0,att:0,attM:0,lost:0,lostM:0};
   D.forEach(d=>{const m=dvSum(d).tot;
     if(d.statut==="accepte"){if(!y||dAcc(d).slice(0,4)===y){r.acc++;r.accM+=m}}
-    else if(d.statut==="attente"){r.att++;r.attM+=m}
-    else if(!dvLive(d)){if(!y||dLost(d).slice(0,4)===y){r.lost++;r.lostM+=m}}
+    else if(dvAtt(d)){r.att++;r.attM+=m}
+    else if(dvLost(d)){if(!y||dLost(d).slice(0,4)===y){r.lost++;r.lostM+=m}}
     if(!y||(d.date||"").slice(0,4)===y)r.n++});
   return r}
 function prStats(id,y){const T=prTree(id),dir=prDv(id),seen=new Set(dir.map(d=>d.id)),ind=[];

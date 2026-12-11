@@ -43,7 +43,7 @@ const CRM_NAV=[["tdb","Accueil"],["comptes","Comptes"],["contacts","Contacts"],[
 const NAV_OF={compte:"comptes",contact:"contacts",opp:"opps",devis:"opps",cr:"agenda",cibles:"campagnes",campagne:"campagnes",rapport:"rapports",bilan:"rapports",analyse:"prev"};
 NAV.length=0;CRM_NAV.forEach(([k,l])=>NAV.push([k,l,"",""]));
 renderNav=function(){renderQk();const t=todayISO(),late=S.actions.concat(S.reunions).filter(a=>isOpen(a)&&a.date&&a.date<t).length;
-  const op=S.devis.filter(d=>d.statut==="attente"||d.statut==="brouillon").length,rel=S.devis.filter(dvRel).length;
+  const op=S.devis.filter(d=>opOpen(d)).length,rel=S.devis.filter(dvRel).length;
   const cnt={comptes:[S.comptes.length,0],opps:[op,rel?1:0],agenda:late?[late,1]:["",0]},cur=NAV_OF[S.tab]||S.tab;
   $("#nav").innerHTML=CRM_NAV.map(([k,l])=>{const c=cnt[k]||["",0];return '<button type="button" data-nav="'+k+'"'+(cur===k?' aria-current="page"':'')+' title="'+esc(l)+'"><span class="l">'+esc(l)+'</span>'+(c[0]!==""&&c[0]!=null?'<span class="nb'+(c[1]?' hot':'')+'">'+c[0]+'</span>':'')+'</button>'}).join("")};
 /* Recherche globale : contacts et devis ouvrent leur fiche ; plus de résultats SWOT */
@@ -130,12 +130,13 @@ document.addEventListener("keydown",e=>{if(e.key!=="Enter")return;const r=e.targ
 /* ================= Opportunités (= devis) ================= */
 const OPS=[["aenv","À envoyer"],["env","Envoyé"],["rel","Relancé"],["won","Gagné"],["lost","Perdu"]];
 const OPL=Object.fromEntries(OPS);
-const opStage=d=>d.statut==="brouillon"?"aenv":d.statut==="attente"?((d.relances||[]).length?"rel":"env"):d.statut==="accepte"?"won":"lost";
-const opOpen=d=>d.statut==="brouillon"||d.statut==="attente";
+const opStage=d=>d.statut==="brouillon"?"aenv":d.statut==="attente"?(dvExp(d)?"lost":(d.relances||[]).length?"rel":"env"):d.statut==="accepte"?"won":"lost";
+const opOpen=d=>d.statut==="brouillon"||dvAtt(d);
 const opName=d=>{const o=String(d.objet||"").trim();return (o?(o.length>70?o.slice(0,69)+"…":o):d.lignes.map(l=>l.presta).filter(Boolean).slice(0,2).join(", ")||"Devis")};
-const opPill=d=>{const s=opStage(d);return '<span class="pill op-'+s+'">'+esc(OPL[s])+'</span>'};
+const opPill=d=>{const s=opStage(d);return '<span class="pill op-'+s+'"'+(dvExp(d)?' title="Comptée perdue : '+esc(dvPJTxt())+'"':'')+'>'+esc(OPL[s])+(dvExp(d)?" · sans réponse":"")+'</span>'};
 const opTot=d=>dvSum(d).tot;
-function opMove(id,s){const d=S.devis.find(x=>x.id===id);if(!d||opStage(d)===s)return;const t=todayISO();
+function opMove(id,s){const d=S.devis.find(x=>x.id===id),force=s==="lostok";if(force)s="lost";if(!d||(opStage(d)===s&&!force))return;const t=todayISO();
+  if((s==="rel"||s==="env"||s==="aenv")&&dvExp(d))d.prolonge=t;   /* remis en cours : le délai sans réponse repart d'aujourd'hui */
   if(s==="rel"){if(d.statut!=="attente"){d.statut="attente";d.dateRep=""}d.majLe=now();bump();lsSave();render();if(typeof dvRelOpen==="function")dvRelOpen(d.id);return}
   if(s==="won"){d.statut="accepte";if(!d.dateRep||d.dateRep<d.date)d.dateRep=t}
   else if(s==="lost"){d.statut="refuse";if(!d.dateRep||d.dateRep<d.date)d.dateRep=t}
@@ -146,7 +147,7 @@ function opMove(id,s){const d=S.devis.find(x=>x.id===id);if(!d||opStage(d)===s)r
 LVDEF.opps={sec:"opps",title:"Opportunités",unit:["opportunité","opportunités"],empty:"Aucune opportunité dans cette vue",
   rows:()=>S.devis,
   views:[["ouvertes","Opportunités ouvertes",opOpen],["relance","À relancer",d=>dvRel(d)],["arealiser","Gagnées à réaliser",d=>dvToDo(d)],["devisgagnes","Devis gagnés cette année",d=>d.statut==="accepte"&&!dvCmd(d)&&dAcc(d).slice(0,4)===thisY()],["commandes","Commandes sans devis cette année",d=>dvCmd(d)&&dAcc(d).slice(0,4)===thisY()],
-    ["gagnees","Gagnées cette année",d=>d.statut==="accepte"&&dAcc(d).slice(0,4)===thisY()],["perdues","Perdues cette année",d=>!dvLive(d)&&dAcc(d).slice(0,4)===thisY()],
+    ["gagnees","Gagnées cette année",d=>d.statut==="accepte"&&dAcc(d).slice(0,4)===thisY()],["perdues","Perdues cette année",d=>dvLost(d)&&dLost(d).slice(0,4)===thisY()],["sansrep","Sans réponse, comptées perdues",dvExp],
     ["mois","Créées ce mois-ci",d=>(d.date||"").slice(0,7)===todayISO().slice(0,7)],["toutes","Toutes les opportunités",()=>true]],
   sort:{k:"date",dir:-1},
   hay:d=>{const k=kOf(d.compteId);return [d.numero,(d.refs||[]).join(" "),d.objet,k?k.nom:"",k?k.ville:"",d.lignes.map(l=>l.presta).join(" ")].join(" ")},
@@ -183,12 +184,12 @@ function renderOpp(){const el=$("#view-opp"),d=S.devis.find(x=>x.id===S.arg.opp)
   let h='<div class="page-h rec-crumb"><span class="crumb"><button type="button" data-nav="opps">Opportunités</button>›<span>'+esc(opName(d))+'</span></span></div>';
   h+=recHead("opp","Opportunité · "+(dvCmd(d)?"commande sans devis":"devis")+(d.numero?" N° "+d.numero:""),esc(opName(d)),(k?kLink(k):'<span class="sub">Compte introuvable</span>')+(d.objet&&d.objet.length>70?'<span class="sub">'+esc(d.objet)+'</span>':''),acts,
     [["Compte",k?kLink(k):""],["Montant HT",esc(eur(s.tot))+(s.estN?' <span class="sub">(prélèvements estimatifs)</span>':'')],["Étape",opPill(d)],["Date du devis",esc(fdate(d.date))],
-     open?["Relance",r?'<span class="'+(r<=t?'late':'')+'">'+(r<=t?'due le ':'le ')+esc(fdate(r))+'</span>':"—"]:["Réponse",esc(fdate(d.dateRep))],["Contact",ct?esc(ct.nom||ct.mail):""]]);
+     open?["Relance",r?'<span class="'+(r<=t?'late':'')+'">'+(r<=t?'due le ':'le ')+esc(fdate(r))+'</span>':"—"]:["Réponse",dvExp(d)?'<span class="late">sans réponse · comptée perdue le '+esc(fdate(dLost(d)))+'</span>':esc(fdate(d.dateRep))],["Contact",ct?esc(ct.nom||ct.mail):""]]);
   /* Chemin des étapes */
   const path=["aenv","env","rel"],cur=path.indexOf(st),closed=!open;
   h+='<div class="path"><ol>'+path.map((p,i)=>'<li class="'+(closed||i<cur?'done':i===cur?'cur':'')+'"><button type="button" data-opst="'+p+'" title="Passer à l\'étape « '+esc(OPL[p])+' »">'+(closed||i<cur?I_CHECK:'')+'<span>'+esc(OPL[p])+'</span></button></li>').join("")+
     '<li class="'+(st==="won"?'won':st==="lost"?'lost':'')+'"><button type="button" data-opst="'+(closed?st:"won")+'">'+(closed?I_CHECK:'')+'<span>'+(st==="won"?"Gagné":st==="lost"?"Perdu":"Conclusion")+'</span></button></li></ol>'+
-    '<div class="path-a">'+(open?'<button class="btn" type="button" data-opst="lost">Marquer comme perdu</button><button class="btn primary" type="button" data-opst="won">'+I_CHECK+'Marquer comme gagné</button>':'<button class="btn" type="button" data-opst="env">Rouvrir</button>')+'</div></div>';
+    '<div class="path-a">'+(dvExp(d)?'<span class="sub op-expn">Comptée perdue dans les chiffres : '+esc(dvPJTxt())+'.</span><button class="btn" type="button" data-opst="lostok">Classer perdu</button><button class="btn" type="button" data-opst="rel">Relancer et remettre en cours</button><button class="btn primary" type="button" data-opst="won">'+I_CHECK+'Marquer comme gagné</button>':open?'<button class="btn" type="button" data-opst="lost">Marquer comme perdu</button><button class="btn primary" type="button" data-opst="won">'+I_CHECK+'Marquer comme gagné</button>':'<button class="btn" type="button" data-opst="env">Rouvrir</button>')+'</div></div>';
   /* Corps */
   const tab=RTAB.opp||"det";
   const lines=d.lignes.length?'<div class="list-wrap"><table class="tbl op-l"><thead><tr><th>Prestation</th><th class="r">Prix</th><th class="r">Prélèvements</th><th class="r">Total HT</th><th>Réalisée</th></tr></thead><tbody>'+

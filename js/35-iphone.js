@@ -352,7 +352,7 @@ const mbDvPer=()=>{const t=todayISO(),p=MB.dvPer||"annee";return p==="tout"?S.de
 function mbArc(R,r,a0,a1){const P=(q,a)=>(100+q*Math.cos(a)).toFixed(2)+" "+(100+q*Math.sin(a)).toFixed(2),L=a1-a0>Math.PI?1:0;
   return "M"+P(R,a0)+"A"+R+" "+R+" 0 "+L+" 1 "+P(R,a1)+"L"+P(r,a1)+"A"+r+" "+r+" 0 "+L+" 0 "+P(r,a0)+"Z"}
 /* Un devis sorti est gagné ou perdu : les « sans suite » comptent avec les perdus */
-function mbDvSegs(K){return [["acc","Gagnés",K.accM,K.acc,"ok"],["per","Perdus",(K.refM||0)+(K.ssM||0),(K.ref||0)+(K.ss||0),"bad"],["att","En attente",K.attM,K.att,"warn"]].filter(x=>x[2]>0||x[3]>0)}
+function mbDvSegs(K){return [["acc","Gagnés",K.accM,K.acc,"ok"],["per","Perdus",(K.refM||0)+(K.ssM||0)+(K.expM||0),(K.ref||0)+(K.ss||0)+(K.exp||0),"bad"],["att","En attente",K.attM,K.att,"warn"]].filter(x=>x[2]>0||x[3]>0)}
 let MB_DV=null;
 function mbDvBlock(){const K=dvKpis(mbDvPer()),G=mbDvSegs(K),byM=G.reduce((a,x)=>a+x[2],0)>0,tot=G.reduce((a,x)=>a+(byM?x[2]:x[3]),0),y=todayISO().slice(0,4),per=MB.dvPer||"annee";
   const pc=v=>tot?Math.round(v/tot*100):0;MB_DV={K,G,byM,tot};

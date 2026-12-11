@@ -33,6 +33,17 @@ function dvSum(d){const r={presta:0,prel:0,est:0,def:0,tot:0,real:0,n:d.lignes.l
     if(l.faite){r.real+=lTot(l);r.nf++}});
   r.tot=r.presta+r.prel;r.reste=d.statut==="accepte"?r.tot-r.real:0;return r}
 const dvLive=d=>d.statut!=="refuse"&&d.statut!=="sansuite";
+/* Devis en attente sans réponse depuis plus de N jours (réglable, 60 par défaut, 0 = jamais) : comptés perdus dans tous les chiffres.
+   Le devis garde son statut « en attente » : on peut encore le relancer ou le gagner. « Remettre en cours » repart de la date du jour. */
+const dvPJ=()=>{const v=S.settings&&S.settings.dvPerduJ;return v==null||v===""?60:Math.max(0,Math.min(365,parseInt(v,10)||0))};
+const dvExpBase=d=>[d.date||"",d.prolonge||""].sort().pop();
+const dvExp=d=>{if(d.statut!=="attente")return false;const n=dvPJ(),b=dvExpBase(d);return n>0&&!!b&&b<addD(todayISO(),-n)};
+const dvLost=d=>!dvLive(d)||dvExp(d);
+const dvAtt=d=>d.statut==="attente"&&!dvExp(d);
+const dvPJTxt=()=>dvPJ()?"sans réponse depuis plus de "+pl(dvPJ(),"jour"):"";
+const dvPJCtl=()=>'<label class="pj-ctl">Devis sans réponse comptés perdus après <input type="number" data-pj min="0" max="365" step="5" value="'+dvPJ()+'" aria-label="Nombre de jours sans réponse avant de compter un devis perdu"> jours <span class="sub">(0 = jamais)</span></label>';
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.matches||!t.matches("input[data-pj]"))return;const v=Math.max(0,Math.min(365,parseInt(t.value,10)||0));S.settings.dvPerduJ=v;bump();lsSave();render();
+  toast(v?"Devis sans réponse depuis plus de "+v+" jours comptés perdus":"Les devis en attente ne sont plus jamais comptés perdus")});
 /* V4.1 · Commande sans devis (n° BC…, importée de l'export Excel) : toujours « acceptée », elle ne compte pas dans les taux de transformation */
 const dvCmd=d=>/^BC/i.test(String(d.numero||"").trim());
 const dvSortD=(a,b)=>(b.date||"").localeCompare(a.date||"")||String(b.majLe||"").localeCompare(String(a.majLe||""));
@@ -60,24 +71,28 @@ function dvTags(d,max){const L=d.lignes;
 function dvRealHTML(d,s){if(d.statut!=="accepte"&&!s.nf)return '<span class="sub">—</span>';
   return '<div class="dv-rm"><span class="num">'+s.nf+' / '+s.n+'</span><div class="meter"><b style="width:'+(s.n?s.nf/s.n*100:0)+'%;background:var(--ok)"></b></div>'+(s.nf?'<span class="sub">'+eur(s.real)+' réalisé</span>':'')+'</div>'}
 function dvKpis(B){const X=B.map(d=>[d,dvSum(d)]),sum=(f,g)=>X.reduce((a,[d,s])=>a+(f(d,s)?g(d,s):0),0),cnt=f=>X.filter(([d,s])=>f(d,s)).length;
-  const dec=d=>(d.statut==="accepte"||!dvLive(d))&&!dvCmd(d),acc=cnt(d=>d.statut==="accepte"&&!dvCmd(d)),n=cnt(dec),accM=sum(d=>d.statut==="accepte"&&!dvCmd(d),(d,s)=>s.tot),decM=sum(dec,(d,s)=>s.tot);
-  return {att:cnt(d=>d.statut==="attente"),attM:sum(d=>d.statut==="attente",(d,s)=>s.tot),acc,accM,taux:n?Math.round(acc/n*100):null,tauxM:decM?Math.round(accM/decM*100):null,
+  /* Taux : gagnés ÷ (gagnés + perdus), toutes pièces ; « devis seuls » met à part les commandes sans devis, qui ne peuvent pas être perdues */
+  const dec=d=>d.statut==="accepte"||dvLost(d),won=d=>d.statut==="accepte",n=cnt(dec),acc=cnt(won),decM=sum(dec,(d,s)=>s.tot),accM=sum(won,(d,s)=>s.tot);
+  const nG=n+cnt(dvAtt),nGM=decM+sum(dvAtt,(d,s)=>s.tot);
+  const decD=d=>dec(d)&&!dvCmd(d),wonD=d=>won(d)&&!dvCmd(d),nD=cnt(decD),accD=cnt(wonD),decDM=sum(decD,(d,s)=>s.tot),accDM=sum(wonD,(d,s)=>s.tot);
+  return {cmdN:acc-accD,accD,accDM,tauxD:nD?Math.round(accD/nD*100):null,tauxDM:decDM?Math.round(accDM/decDM*100):null,att:cnt(dvAtt),attM:sum(dvAtt,(d,s)=>s.tot),acc,accM,taux:n?Math.round(acc/n*100):null,tauxM:decM?Math.round(accM/decM*100):null,tauxG:nG?Math.round(acc/nG*100):null,tauxGM:nGM?Math.round(accM/nGM*100):null,
+    exp:cnt(dvExp),expM:sum(dvExp,(d,s)=>s.tot),
     real:sum(()=>true,(d,s)=>s.real),nf:sum(()=>true,(d,s)=>s.nf),reste:sum(d=>d.statut==="accepte",(d,s)=>s.reste),todo:cnt(d=>dvToDo(d)),
     est:sum(dvLive,(d,s)=>s.est),estD:cnt((d,s)=>dvLive(d)&&s.estN>0),def:sum(dvLive,(d,s)=>s.def),rel:cnt(dvRel),tot:sum(()=>true,(d,s)=>s.tot),bro:cnt(d=>d.statut==="brouillon"),
     broM:sum(d=>d.statut==="brouillon",(d,s)=>s.tot),emis:cnt(d=>d.statut!=="brouillon"),emisM:sum(d=>d.statut!=="brouillon",(d,s)=>s.tot),
     ref:cnt(d=>d.statut==="refuse"),refM:sum(d=>d.statut==="refuse",(d,s)=>s.tot),ss:cnt(d=>d.statut==="sansuite"),ssM:sum(d=>d.statut==="sansuite",(d,s)=>s.tot)}}
 /* Synthèse lisible : montants d'abord (émis = gagnés + perdus + en attente), puis la barre de répartition */
-function dvSynth(K,per,tile,extra){const pc=v=>K.emisM?Math.round(v/K.emisM*100):0,perM=K.refM+K.ssM,per_=K.ref+K.ss;
+function dvSynth(K,per,tile,extra){const pc=v=>K.emisM?Math.round(v/K.emisM*100):0,perM=K.refM+K.ssM+K.expM,per_=K.ref+K.ss+K.exp;
   const h=tile("tous","Devis émis"+(per?" · "+per:""),'<span class="num">'+eur(K.emisM)+'</span>',pl(K.emis,"devis","devis")+(K.bro?' · '+K.bro+' à envoyer ('+eur(K.broM)+')':''))+
     tile("acceptes","Gagnés",'<span class="num">'+eur(K.accM)+'</span>',pl(K.acc,"devis","devis")+" · "+pc(K.accM)+" % du montant émis","ok")+
-    tile("perdus","Perdus",'<span class="num">'+eur(perM)+'</span>',pl(per_,"devis","devis")+(K.ref&&K.ss?" · refusés "+eur(K.refM)+" · sans suite "+eur(K.ssM):K.ss?" sans suite":K.ref?" refusés":""),"bad")+
-    tile("attente","En attente",'<span class="num">'+eur(K.attM)+'</span>',pl(K.att,"devis","devis")+(K.rel?' · <span class="late">'+K.rel+' à relancer</span>':''),"warn")+
+    tile("perdus","Perdus",'<span class="num">'+eur(perM)+'</span>',pl(per_,"devis","devis")+(K.exp?" · dont "+K.exp+" "+dvPJTxt()+" ("+eur(K.expM)+")":""),"bad")+
+    tile("attente","En attente",'<span class="num">'+eur(K.attM)+'</span>',pl(K.att,"devis","devis")+(dvPJ()?" de moins de "+dvPJ()+" jours":"")+(K.rel?' · <span class="late">'+K.rel+' à relancer</span>':''),"warn")+
     tile("arealiser","Réalisé",'<span class="num">'+eur(K.real)+'</span>',"reste à réaliser "+eur(K.reste)+(K.todo?" · "+pl(K.todo,"devis","devis"):""))+(extra||"");
   const w=v=>K.emisM?(v/K.emisM*100).toFixed(2):0;
   const bar=K.emisM?'<div class="dv-rep"><div class="dv-bar" role="img" aria-label="Répartition du montant émis : gagnés '+pc(K.accM)+' %, perdus '+pc(perM)+' %, en attente '+pc(K.attM)+' %">'+
     '<i class="g" style="width:'+w(K.accM)+'%"></i><i class="p" style="width:'+w(perM)+'%"></i><i class="a" style="width:'+w(K.attM)+'%"></i></div>'+
     '<div class="dv-barl"><span><i class="g"></i>Gagnés '+pc(K.accM)+' %</span><span><i class="p"></i>Perdus '+pc(perM)+' %</span><span><i class="a"></i>En attente '+pc(K.attM)+' %</span>'+
-    (K.taux!=null?'<span class="grow" title="Devis gagnés ÷ (gagnés + refusés + sans suite) : les devis en attente et les commandes sans devis ne comptent pas">Transformation des devis décidés (hors commandes sans devis) : <b>'+K.taux+' %</b> en nombre · <b>'+K.tauxM+' %</b> en montant</span>':'')+'</div></div>':'';
+    (K.taux!=null?'<span class="grow" title="Taux net : gagnés ÷ (gagnés + perdus). Taux global : gagnés ÷ (gagnés + perdus + en attente).">Taux net : <b>'+K.taux+' %</b> en nombre · <b>'+K.tauxM+' %</b> en montant · taux global : <b>'+K.tauxG+' %</b> · <b>'+K.tauxGM+' %</b>'+(K.cmdN&&K.tauxD!=null?' · devis seuls (net) : '+K.tauxD+' % · '+K.tauxDM+' %':'')+'</span>':'')+'</div></div>':'';
   return {tiles:h,bar}}
 function dvPer(){const U=DVUI,a=U.an.slice().sort(),f=U.mo.length||U.pr.length||U.cl.length||U.dp.length||nh(U.q);
   return (a.length?(a.length>2?a.length+" années":a.join(", ")):"toutes années")+(f?" (filtrés)":"")}
@@ -102,8 +117,8 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
   if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Confirmer la fusion";return}dvFusion()});
 
 /* ---------- Page « Suivi des devis » ---------- */
-const DVV=[["tous","Tous",()=>true],["brouillon","À envoyer",d=>d.statut==="brouillon"],["attente","En attente",d=>d.statut==="attente"],["relance","À relancer",dvRel],["acceptes","Acceptés",d=>d.statut==="accepte"],
-  ["arealiser","Acceptés à réaliser",dvToDo],["realises","Réalisés",d=>d.statut==="accepte"&&d.lignes.length>0&&!dvToDo(d)],["perdus","Refusés / sans suite",d=>!dvLive(d)],["estim","Prélèvements estimatifs",d=>dvLive(d)&&d.lignes.some(lEst)],["avoir","Avec avoir",d=>!!d.avoir],["doublon","En double",d=>DVDUP.has(d.id)]];
+const DVV=[["tous","Tous",()=>true],["brouillon","À envoyer",d=>d.statut==="brouillon"],["attente","En attente",dvAtt],["relance","À relancer",dvRel],["acceptes","Acceptés",d=>d.statut==="accepte"],
+  ["arealiser","Acceptés à réaliser",dvToDo],["realises","Réalisés",d=>d.statut==="accepte"&&d.lignes.length>0&&!dvToDo(d)],["perdus","Perdus",dvLost],["sansrep","Sans réponse, comptés perdus",dvExp],["estim","Prélèvements estimatifs",d=>dvLive(d)&&d.lignes.some(lEst)],["avoir","Avec avoir",d=>!!d.avoir],["doublon","En double",d=>DVDUP.has(d.id)]];
 const DVF=["an","mo","pr","cl","dp"];
 const DVUI=(()=>{const d={vs:[],q:"",an:[],mo:[],pr:[],cl:[],dp:[],sorts:[{k:"date",dir:"desc"}],grp:"mois",open:{},lim:400};let o={};
   try{o=JSON.parse(localStorage.getItem("pac-idf-dv")||"{}")}catch(e){}
@@ -142,7 +157,7 @@ function dvGroupTree(L){const g=DVUI.grp,cy=String(new Date().getFullYear()),asc
         sub=[...bm.keys()].sort((a,b)=>asc?a.localeCompare(b):b.localeCompare(a)).map(m=>mk("m"+y+"-"+m,m==="00"?"Sans date":blCap(MOIS[+m-1])+" "+y,bm.get(m),true))}
       return mk("y"+y,y,items,y===cy,sub)})}
   if(g==="compte"){const by=new Map();L.forEach(d=>{const id=kOf(d.compteId)?d.compteId:"?";if(!by.has(id))by.set(id,[]);by.get(id).push(d)});
-    const G=[...by.entries()].map(([id,items])=>{const k=kOf(id),g=mk("c"+id,k?k.nom:"Compte introuvable",items,false);g.k=k;const X=items.map(d=>[d,dvSum(d)]),acc=X.filter(([d])=>d.statut==="accepte"),dec=X.filter(([d])=>d.statut==="accepte"||!dvLive(d));
+    const G=[...by.entries()].map(([id,items])=>{const k=kOf(id),g=mk("c"+id,k?k.nom:"Compte introuvable",items,false);g.k=k;const X=items.map(d=>[d,dvSum(d)]),acc=X.filter(([d])=>d.statut==="accepte"),dec=X.filter(([d])=>d.statut==="accepte"||dvLost(d));
       g.tot=X.reduce((a,[,s])=>a+s.tot,0);g.last=items.map(d=>d.date||"").sort().pop()||"";g.n=items.length;g.real=X.reduce((a,[,s])=>a+s.real,0);g.taux=dec.length?acc.length/dec.length:-1;g.st=acc.length?0:items.some(d=>d.statut==="attente")?1:2;return g});
     /* Ordre des comptes : critères de tri cochés, dans l'ordre (montant global par défaut) */
     const gc={compte:(x,y)=>x.label.localeCompare(y.label,"fr"),num:(x,y)=>x.label.localeCompare(y.label,"fr"),date:(x,y)=>x.last.localeCompare(y.last),mt:(x,y)=>x.tot-y.tot,nb:(x,y)=>x.n-y.n,taux:(x,y)=>x.taux-y.taux,real:(x,y)=>x.real-y.real,statut:(x,y)=>x.st-y.st};
@@ -150,18 +165,18 @@ function dvGroupTree(L){const g=DVUI.grp,cy=String(new Date().getFullYear()),asc
   if(g==="statut")return DVST.map(([s,l])=>mk("s"+s,l,L.filter(d=>d.statut===s),s==="attente"||s==="accepte")).filter(x=>x.items.length);
   return null}
 function dvCHead(G){const open=dvGOpen(G.key,G.def),k=G.k,X=G.items.map(d=>[d,dvSum(d)]),cnt=s=>X.filter(([d])=>d.statut===s),sm=a=>a.reduce((x,[,s])=>x+s.tot,0);
-  const acc=cnt("accepte"),att=cnt("attente"),lost=X.filter(([d])=>d.statut==="refuse"||d.statut==="sansuite"),dec=acc.length+lost.length,real=X.reduce((a,[,s])=>a+s.real,0),est=X.some(([,s])=>s.estN),av=G.items.filter(d=>d.avoir).length;
+  const acc=cnt("accepte"),att=X.filter(([d])=>dvAtt(d)),lost=X.filter(([d])=>dvLost(d)),dec=acc.length+lost.length,real=X.reduce((a,[,s])=>a+s.real,0),est=X.some(([,s])=>s.estN),av=G.items.filter(d=>d.avoir).length;
   return '<tr class="dv-gh dv-ck'+(open?' open':'')+'" data-dvgr="'+esc(G.key)+'"><td colspan="2"><button type="button" class="dv-gb" data-dvg="'+esc(G.key)+'" aria-expanded="'+open+'"><span class="dv-ch">'+CHEV+'</span><span class="dv-cn"><b>'+esc(G.label)+'</b><span class="sub">'+esc(k?[k.type,k.dept?dLabel(k.dept):"",k.ville,FNOM[famOf(k)]||k.segment].filter(Boolean).join(" · "):"")+'</span></span></button></td>'+
     '<td><b class="num">'+G.items.length+'</b> <span class="sub">dossier'+(G.items.length>1?'s':'')+'</span>'+(G.last?'<div class="sub">dernier le '+fdate(G.last)+'</div>':'')+'</td>'+
     '<td class="r"><b class="num dv-ctot'+(est?' est':'')+'">'+eur(G.tot)+'</b><div class="sub">montant global HT</div></td>'+
     '<td><div class="dv-cst">'+(acc.length?'<span class="pill dvs-accepte">'+acc.length+' · '+eur(sm(acc))+'</span>':'')+(att.length?'<span class="pill dvs-attente">'+att.length+' · '+eur(sm(att))+'</span>':'')+(lost.length?'<span class="pill dvs-refuse">'+lost.length+' · '+eur(sm(lost))+'</span>':'')+(av?'<span class="dv-av">'+av+' avoir'+(av>1?'s':'')+'</span>':'')+
-      (()=>{const aD=acc.filter(([d])=>!dvCmd(d)),dD=aD.length+lost.length;return dD?'<div class="sub">transfo devis '+Math.round(aD.length/dD*100)+' % (nb) · '+Math.round(sm(aD)/Math.max(1,sm(aD)+sm(lost))*100)+' % (€)</div>':''})()+'</div></td>'+
+      (()=>{const aD=acc.filter(([d])=>!dvCmd(d)),dD=aD.length+lost.length,p=(a,b)=>Math.round(a/Math.max(1,b)*100);return dec?'<div class="sub">transfo '+p(acc.length,dec)+' % (nb) · '+p(sm(acc),sm(acc)+sm(lost))+' % (€)'+(aD.length<acc.length&&dD?' · devis seuls '+p(aD.length,dD)+' % · '+p(sm(aD),sm(aD)+sm(lost))+' %':'')+'</div>':''})()+'</div></td>'+
     '<td>'+(acc.length||real?'<div class="dv-rm"><span class="num">'+eur(real)+'</span><div class="meter"><b style="width:'+(sm(acc)?Math.min(100,real/sm(acc)*100):0)+'%;background:var(--ok)"></b></div><span class="sub">réalisé</span></div>':'<span class="sub">—</span>')+
       (k?'<button type="button" class="more dv-kf" data-kopen="'+esc(k.id)+'">Fiche compte</button>':'')+'</td></tr>'}
 function dvGHead(G,lvl){const open=dvGOpen(G.key,G.def),X=G.items.map(d=>[d,dvSum(d)]),tot=X.reduce((a,[,s])=>a+s.tot,0),n=s=>G.items.filter(d=>d.statut===s).length;
   const acc=X.filter(([d])=>d.statut==="accepte").reduce((a,[,s])=>a+s.tot,0),real=X.reduce((a,[,s])=>a+s.real,0);
   return '<tr class="dv-gh l'+lvl+'"><td colspan="6"><button type="button" class="dv-gb" data-dvg="'+esc(G.key)+'" aria-expanded="'+open+'"><span class="dv-ch">'+CHEV+'</span><b>'+esc(G.label)+'</b>'+
-    '<span class="sub">'+pl(G.items.length,"devis","devis")+' · '+eur(tot)+' HT'+[n("attente")?n("attente")+" en attente":"",n("accepte")?n("accepte")+" accepté"+(n("accepte")>1?"s":"")+" ("+eur(acc)+")":"",n("refuse")?n("refuse")+" refusé"+(n("refuse")>1?"s":""):"",real?eur(real)+" réalisé":""].filter(Boolean).map(x=>" · "+x).join("")+'</span></button></td></tr>'}
+    '<span class="sub">'+pl(G.items.length,"devis","devis")+' · '+eur(tot)+' HT'+[G.items.filter(dvAtt).length?G.items.filter(dvAtt).length+" en attente":"",G.items.filter(dvExp).length?G.items.filter(dvExp).length+" sans réponse (comptés perdus)":"",n("accepte")?n("accepte")+" accepté"+(n("accepte")>1?"s":"")+" ("+eur(acc)+")":"",n("refuse")?n("refuse")+" refusé"+(n("refuse")>1?"s":""):"",real?eur(real)+" réalisé":""].filter(Boolean).map(x=>" · "+x).join("")+'</span></button></td></tr>'}
 /* Vue rapide : une ligne par prestation, prix de la prestation puis prix des analyses (prélèvements) */
 function dvBreak(d,max){const L=d.lignes;max=max||4;if(!L.length)return '<span class="sub">—</span>';
   const tag=l=>'<span class="dv-tg'+(l.faite?' ok':'')+'" title="'+esc((l.presta||"Prestation")+(l.faite?" · réalisée"+(l.faiteLe?" le "+fdate(l.faiteLe):""):" · non réalisée"))+'">'+(l.faite?I_CHECK:'')+esc(dvShort(l.presta))+'</span>';
@@ -174,7 +189,7 @@ function dvRow(d,inK){const k=kOf(d.compteId),s=dvSum(d),age=dvAge(d);
     '<td>'+(inK?'':'<div class="co"><b>'+esc(k?k.nom:"Compte introuvable")+'</b></div>')+(d.objet?'<div class="sub dv-obj'+(inK?' in':'')+'" title="'+esc(d.objet)+'">'+esc(d.objet)+'</div>':(inK?'<span class="sub">—</span>':''))+'</td>'+
     '<td>'+dvBreak(d,4)+'</td>'+
     '<td class="r"><span class="num dv-tt'+dvTotCls(s)+'">'+eur(s.tot)+'</span>'+(s.prel?'<div class="sub dv-pl">prestations '+eur(s.presta)+'<br><span class="'+(s.estN?'est':'def')+'">analyses '+eur(s.prel)+'</span></div>':'')+'</td>'+
-    '<td>'+dvPill(d)+(d.statut==="attente"&&age!=null?'<div class="sub'+(dvRel(d)?' late':'')+'">depuis '+pl(age,"jour")+((d.relances||[]).length?' · relancé le '+fdate(d.relances.slice(-1)[0]):'')+'</div>'+(dvRel(d)?'<button type="button" class="dv-rl" data-dvrel="'+esc(d.id)+'">'+I_MAIL+'Relancer</button>':''):d.dateRep&&d.statut!=="brouillon"?'<div class="sub">le '+fdate(d.dateRep)+'</div>':'')+'</td>'+
+    '<td>'+dvPill(d)+(d.statut==="attente"&&age!=null?'<div class="sub'+(dvRel(d)||dvExp(d)?' late':'')+'">depuis '+pl(age,"jour")+(dvExp(d)?' · compté perdu':'')+((d.relances||[]).length?' · relancé le '+fdate(d.relances.slice(-1)[0]):'')+'</div>'+(dvRel(d)?'<button type="button" class="dv-rl" data-dvrel="'+esc(d.id)+'">'+I_MAIL+'Relancer</button>':''):d.dateRep&&d.statut!=="brouillon"?'<div class="sub">le '+fdate(d.dateRep)+'</div>':'')+'</td>'+
     '<td>'+dvRealHTML(d,s)+'</td></tr>'}
 function renderDevis(){const el=$("#view-devis");if(!el)return;
   const DUP=dvDoublons();DVDUP=new Set(DUP.flatMap(g=>g.map(d=>d.id)));
@@ -188,7 +203,7 @@ function renderDevis(){const el=$("#view-devis");if(!el)return;
   if(!S.devis.length){el.innerHTML=h+'<div class="list-wrap"><div class="empty"><h3>Aucun devis suivi pour l\'instant</h3><p>Pour chaque devis : le compte, les prestations, leur prix, les prélèvements (nombre × prix unitaire, estimatif en rouge puis définitif en bleu), puis les prestations réalisées au fil des interventions.</p><p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" type="button" data-act="dvimp">Importer (devis Word ou PDF, export Excel)</button><button class="btn primary" type="button" data-dvnew="1">'+I_PLUS+'Créer un devis</button></p><p class="sub">Vous pouvez aussi glisser vos devis .docx ou .pdf, ou votre export Excel, sur cette page.</p></div></div>';return}
   const tile=(vv,lbl,val,sub,cls)=>'<button type="button" class="kpi click'+(vv!=="tous"&&DVUI.vs.length===1&&DVUI.vs[0]===vv?' on':'')+'" data-dvv="'+vv+'"><span class="lbl">'+lbl+'</span><span class="v'+(cls?' '+cls:'')+'">'+val+'</span><span class="d">'+sub+'</span></button>';
   const SY=dvSynth(K,dvPer(),tile,tile("estim","Prélèvements estimatifs",'<span class="num est">'+eur(K.est)+'</span>','<span class="est">'+pl(K.estD,"devis","devis")+' à confirmer</span>'+(K.def?' · <span class="def">'+eur(K.def)+' définitifs</span>':'')));
-  h+='<div class="dv-k">'+SY.tiles+'</div>'+SY.bar;
+  h+='<div class="dv-k">'+SY.tiles+'</div>'+SY.bar+'<div class="dv-pj">'+dvPJCtl()+'</div>';
   if(DUP.length){const x=DUP.reduce((s,g)=>s+g.length-1,0);
     h+='<div class="notice warn dv-dup"><span class="grow"><b>'+pl(DUP.length,"affaire en double","affaires en double")+'</b> (même n° de devis, même client) : '+pl(x,"devis de trop","devis de trop")+', leurs montants sont comptés deux fois dans les totaux et l\'analyse.</span>'+
       '<button class="btn" type="button" data-dvc="doublon">Voir</button><button class="btn danger" type="button" data-act="dvfus" title="Garde le devis le plus avancé de chaque affaire, complété par les autres (n° de pièces, notes, avoir), et supprime les autres">Fusionner</button></div>'}
@@ -422,7 +437,7 @@ document.addEventListener("focusout",e=>{if(e.target.id==="dv-k")setTimeout(()=>
 function blDevis(R){if(!BL.devis||!S.devis.length)return null;const q=nh(BL.q),inR=x=>!!x&&x>=R.from&&x<=R.t;
   const L=S.devis.filter(d=>{if(!q)return true;const k=kOf(d.compteId);return nh([k&&k.nom,k&&k.ville,d.numero,d.objet,d.notes,d.lignes.map(l=>l.presta).join(" ")].join(" ")).includes(q)});
   const byRep=(a,b)=>(b.dateRep||"").localeCompare(a.dateRep||"");
-  const env=L.filter(d=>d.statut!=="brouillon"&&inR(d.date)).sort(dvSortD),acc=L.filter(d=>d.statut==="accepte"&&inR(d.dateRep)).sort(byRep),lost=L.filter(d=>!dvLive(d)&&inR(d.dateRep)).sort(byRep);
+  const env=L.filter(d=>d.statut!=="brouillon"&&inR(d.date)).sort(dvSortD),acc=L.filter(d=>d.statut==="accepte"&&inR(d.dateRep)).sort(byRep),lost=L.filter(d=>dvLost(d)&&inR(dLost(d))).sort(byRep);
   const real=[];L.forEach(d=>d.lignes.forEach(l=>{if(l.faite&&inR(l.faiteLe))real.push({d,l})}));real.sort((a,b)=>b.l.faiteLe.localeCompare(a.l.faiteLe));
   const tot=a=>a.reduce((x,d)=>x+dvSum(d).tot,0);
   return {env,acc,lost,real,envM:tot(env),accM:tot(acc),lostM:tot(lost),realM:real.reduce((x,r)=>x+lTot(r.l),0),K:dvKpis(L)}}

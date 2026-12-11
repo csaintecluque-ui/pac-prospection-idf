@@ -8,9 +8,9 @@ const AN=(()=>{const d={an:String(new Date().getFullYear()),tab:"famille"};try{r
 const anSave=()=>{try{localStorage.setItem(ANK,JSON.stringify(AN))}catch(e){}};
 const MOIS3=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 const dAcc=d=>d.dateRep||d.date||"";                       /* date d'acceptation (ou du devis) */
-const dLost=d=>d.dateRep||d.date||"";
+const dLost=d=>dvExp(d)?addD(dvExpBase(d),dvPJ()):(d.dateRep||d.date||"");   /* sans réponse : perdu à la date d'échéance */
 const pct=(a,b)=>b?Math.round(a/b*100):null;
-const AN_DORM=90;   /* devis en attente depuis plus de 90 jours : « dormants », exclus du prévisionnel */
+/* Les devis en attente depuis plus de dvPJ() jours sont comptés perdus (règle réglable, voir 10-devis) */
 const AN_DLMIN=10;  /* délai de réponse calculé sur moins de 10 devis : signalé peu fiable */
 /* Premier devis suivi (hors brouillons) : l'année précédente n'est comparable que si le suivi commence en janvier de cette année-là */
 const anDebut=()=>S.devis.reduce((m,d)=>d.statut!=="brouillon"&&d.date&&(!m||d.date<m)?d.date:m,"");
@@ -20,11 +20,11 @@ function anMonths(y){const M=Array.from({length:12},(_,i)=>({m:pad(i+1),env:0,en
   if(y)S.devis.forEach(d=>{const s=dvSum(d);
     if(d.statut!=="brouillon"&&(d.date||"").slice(0,4)===y){const x=M[+d.date.slice(5,7)-1];x.env++;x.envM+=s.tot}
     if(d.statut==="accepte"&&dAcc(d).slice(0,4)===y){const x=M[+dAcc(d).slice(5,7)-1];x.acc++;x.accM+=s.tot;if(!dvCmd(d)){x.accD++;x.accDM+=s.tot}}
-    if(!dvLive(d)&&dLost(d).slice(0,4)===y){const x=M[+dLost(d).slice(5,7)-1];x.lost++;x.lostM+=s.tot}
+    if(dvLost(d)&&dLost(d).slice(0,4)===y){const x=M[+dLost(d).slice(5,7)-1];x.lost++;x.lostM+=s.tot}
     d.lignes.forEach(l=>{if(l.faite&&(l.faiteLe||"").slice(0,4)===y){M[+l.faiteLe.slice(5,7)-1].real+=lTot(l)}})});
   return M}
 /* Taux de transformation en montant sur 12 mois glissants : sert au prévisionnel des devis en attente */
-function anTaux12(){const from=addD(todayISO(),-365);let a=0,l=0;S.devis.forEach(d=>{const r=d.dateRep||d.date||"";if(r<from)return;if(dvCmd(d))return;if(d.statut==="accepte")a+=dvSum(d).tot;else if(!dvLive(d))l+=dvSum(d).tot});return a+l?a/(a+l):0}
+function anTaux12(){const from=addD(todayISO(),-365);let a=0,l=0;S.devis.forEach(d=>{const r=d.statut==="accepte"?dAcc(d):dvLost(d)?dLost(d):"";if(!r||r<from)return;if(dvCmd(d))return;if(d.statut==="accepte")a+=dvSum(d).tot;else if(dvLost(d))l+=dvSum(d).tot});return a+l?a/(a+l):0}
 function anBars(M,P,obj,n1){const W=760,H=230,pl_=46,pr=10,pt=16,pb=30,iw=W-pl_-pr,ih=H-pt-pb,bw=iw/12;
   const mx=anNice(Math.max(1,obj/12,...M.map(x=>x.accM),...P.map(x=>x.accM))),y=v=>pt+ih-(v/mx)*ih,k=v=>v>=1000?Math.round(v/1000)+" k":String(Math.round(v));
   let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Devis acceptés par mois, année en cours et précédente">';
@@ -48,7 +48,7 @@ function anCumul(M,P,obj,n1){const W=760,H=200,pl_=46,pr=10,pt=14,pb=26,iw=W-pl_
 /* Répartitions : un groupe par famille, prestation, département ou type de compte */
 const ANT=[["famille","Familles de clients"],["presta","Prestations"],["dept","Départements"],["type","Types de compte"]];
 function anGroups(tab,y){const G=new Map(),add=(key,lab,d,amt,flt)=>{let g=G.get(key);if(!g)G.set(key,g={key,lab,flt,n:0,tot:0,acc:0,accM:0,lost:0,lostM:0,att:0,attM:0});
-    g.n++;g.tot+=amt;if(d.statut==="accepte"){g.acc++;g.accM+=amt}else if(!dvLive(d)){g.lost++;g.lostM+=amt}else{g.att++;g.attM+=amt}};
+    g.n++;g.tot+=amt;if(d.statut==="accepte"){g.acc++;g.accM+=amt}else if(dvLost(d)){g.lost++;g.lostM+=amt}else{g.att++;g.attM+=amt}};
   S.devis.forEach(d=>{if((d.date||"").slice(0,4)!==y||d.statut==="brouillon")return;const k=kOf(d.compteId),s=dvSum(d);
     if(tab==="famille"){const f=famOf(k);add(f||"?",f?FNOM[f]:"Famille non renseignée",d,s.tot,f?{cl:["f:"+f]}:null)}
     else if(tab==="dept"){const p=k&&k.dept;add(p||"?",p?dLabel(p):"Département non renseigné",d,s.tot,p?{dp:[p]}:null)}
@@ -64,9 +64,9 @@ function renderAnalyse(){const el=$("#view-analyse");if(!el)return;const y=AN.an
   const md=t.slice(4),accP=n1?S.devis.reduce((s,d)=>{const a=dAcc(d);return d.statut==="accepte"&&a.slice(0,4)===yp&&(y!==cy||a.slice(4)<=md)?s+dvSum(d).tot:s},0):0,evo=accP?Math.round((accM-accP)/accP*100):null;
   const prorata=obj?(y===cy?obj*((+t.slice(5,7)-1)+(+t.slice(8,10))/31)/12:obj):0;
   /* Prévisionnel : seuls les devis en attente depuis moins de 90 jours peuvent encore raisonnablement être signés */
-  const lim=addD(t,-AN_DORM),att=S.devis.filter(d=>d.statut==="attente"),vif=att.filter(d=>!d.date||d.date>=lim),dorm=att.filter(d=>d.date&&d.date<lim);
+  const vif=S.devis.filter(dvAtt),dorm=S.devis.filter(dvExp);
   const mt=a=>a.reduce((s,d)=>s+dvSum(d).tot,0),attM=mt(vif),dormM=mt(dorm),tx=anTaux12(),pond=attM*tx;
-  const attY=att.filter(d=>(d.date||"").slice(0,4)===y).length;
+  const attL=vif.filter(d=>(d.date||"").slice(0,4)===y),attY=attL.length,attYM=mt(attL);
   const dl=S.devis.filter(d=>(d.statut==="accepte"||!dvLive(d))&&d.date&&d.dateRep&&d.dateRep>d.date&&(d.date||"").slice(0,4)===y).map(d=>(Date.parse(d.dateRep)-Date.parse(d.date))/864e5);
   const tile=(l,v,d,cls)=>'<div class="kpi'+(cls?' '+cls:'')+'"><span class="lbl">'+l+'</span><span class="v"><span class="num">'+v+'</span></span><span class="d">'+d+'</span></div>';
   let h=pageH("Pilotage","Analyse des devis","Objectif, tendances et répartition des devis · données du suivi des devis",
@@ -77,9 +77,9 @@ function renderAnalyse(){const el=$("#view-analyse");if(!el)return;const y=AN.an
   h+='<div class="panel an-obj"><div class="ph"><h2>Objectif '+y+'</h2><label class="obj">Devis acceptés (€ HT) <input type="number" min="0" step="1000" id="anObj" class="num" value="'+(obj||"")+'" placeholder="ex. 600000"></label></div>'+
     (obj?'<div class="an-pg"><div class="meter big"><b style="width:'+Math.min(100,accM/obj*100)+'%"></b>'+(y===cy?'<i style="left:'+Math.min(100,prorata/obj*100)+'%" title="Attendu à date"></i>':'')+'</div><div class="sub"><b class="num">'+eur(accM)+'</b> sur '+eur(obj)+' · <b>'+pct(accM,obj)+' %</b> atteint'+(y===cy?' · attendu à date '+eur(prorata)+' ('+(accM>=prorata?'<span style="color:var(--ok)">en avance de '+eur(accM-prorata)+'</span>':'<span style="color:var(--bad)">en retard de '+eur(prorata-accM)+'</span>')+')':'')+'</div></div>':'<p class="hint" style="margin:0">Saisissez votre objectif annuel de devis acceptés : la progression, l\'attendu à date et l\'objectif mensuel apparaissent alors.</p>')+'</div>';
   h+='<div class="bl-k">'+tile("Acceptés "+y,eur(accM),acc+" devis"+(evo!=null?' · <b style="color:'+(evo>=0?'var(--ok)':'var(--bad)')+'">'+(evo>=0?"+":"")+evo.toLocaleString("fr-FR")+' %</b> vs '+yp+(y===cy?" à date":""):""))+
-    tile("Devis envoyés "+y,env,eur(envM))+tile("Transformation des devis "+y,(pct(accD,accD+lost)??"–")+" % en nombre",(pct(accDM,accDM+lostM)??"–")+" % en montant · "+accD+" gagnés · "+lost+" perdus ("+eur(lostM)+")"+(attY?" · "+attY+" en attente":"")+" · hors commandes sans devis")+
+    tile("Devis envoyés "+y,env,eur(envM))+tile("Taux net "+y+" en nombre",(pct(acc,acc+lost)??"–")+" %",(pct(accM,accM+lostM)??"–")+" % en montant · taux global "+(pct(acc,acc+lost+attY)??"–")+" % et "+(pct(accM,accM+lostM+attYM)??"–")+" % · "+acc+" gagnés · "+lost+" perdus ("+eur(lostM)+")"+(attY?" · "+attY+" en attente":"")+(acc>accD?" · devis seuls (net) : "+(pct(accD,accD+lost)??"–")+" % et "+(pct(accDM,accDM+lostM)??"–")+" %":""))+
     tile("Montant moyen accepté",acc?eur(accM/acc):"–","par devis accepté")+tile("Délai de réponse",dl.length?Math.round(dl.reduce((a,b)=>a+b,0)/dl.length)+" j":"–",dl.length?(dl.length<AN_DLMIN?"sur "+pl(dl.length,"devis","devis")+" seulement : peu fiable":"moyenne sur "+pl(dl.length,"devis","devis")):"dates de réponse manquantes")+
-    (y===cy?tile("Prévisionnel",eur(pond),"en attente depuis moins de "+AN_DORM+" j : "+eur(attM)+" × "+Math.round(tx*100)+" % (transfo 12 mois)"+(dorm.length?" · "+pl(dorm.length,"devis dormant exclu","devis dormants exclus")+" ("+eur(dormM)+")":""))+
+    (y===cy?tile("Prévisionnel",eur(pond),"en attente"+(dvPJ()?" depuis moins de "+dvPJ()+" j":"")+" : "+eur(attM)+" × "+Math.round(tx*100)+" % (transformation des devis seuls sur 12 mois)"+(dorm.length?" · "+pl(dorm.length,"devis sans réponse compté perdu","devis sans réponse comptés perdus")+" ("+eur(dormM)+")":""))+
       tile("Atterrissage estimé",eur(accM+pond),"acceptés + prévisionnel"+(obj?" · "+pct(accM+pond,obj)+" % de l'objectif":""),obj&&accM+pond>=obj?"ok":""):tile("Réalisé "+y,eur(real),"prestations réalisées"))+mgAnTile(y,tile)+'</div>';
   /* Comparaison impossible : on le dit plutôt que d'afficher un écart sans signification */
   const dM=deb?MOIS[+deb.slice(5,7)-1]+" "+deb.slice(0,4):"";

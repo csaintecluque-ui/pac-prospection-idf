@@ -67,9 +67,9 @@ const lxCard=(title,link,body)=>'<div class="panel"><div class="ph"><h2>'+esc(ti
 /* ---------- Performance des devis : cumul gagné et gagné + en attente, par mois, face à l'objectif ---------- */
 function lxPerf(){const y=String(new Date().getFullYear()),t=todayISO(),cm=+t.slice(5,7),obj=Number((S.settings.dvObj||{})[y])||0;
   const M=typeof anMonths==="function"?anMonths(y):Array.from({length:12},()=>({accM:0}));
-  const pend=Array(12).fill(0);S.devis.forEach(d=>{if(d.statut==="attente"&&(d.date||"").slice(0,4)===y){const m=+d.date.slice(5,7)-1;if(m>=0)pend[m]+=dvSum(d).tot}});
+  const pend=Array(12).fill(0);S.devis.forEach(d=>{if(dvAtt(d)&&(d.date||"").slice(0,4)===y){const m=+d.date.slice(5,7)-1;if(m>=0)pend[m]+=dvSum(d).tot}});
   const won=[],tot=[];let a=0,b=0;for(let i=0;i<cm;i++){a+=M[i].accM||0;b+=pend[i];won.push(a);tot.push(a+b)}
-  const wonY=won[won.length-1]||0,pendY=tot[tot.length-1]-wonY,sm=f=>M.reduce((a,x)=>a+(x[f]||0),0),lostN=sm("lost"),lostM=sm("lostM"),aD=sm("accD"),aDM=sm("accDM"),cmdM=sm("accM")-aDM,pc=(a,b)=>b?Math.round(a/b*100)+" %":"–";
+  const wonY=won[won.length-1]||0,pendY=tot[tot.length-1]-wonY,sm=f=>M.reduce((a,x)=>a+(x[f]||0),0),lostN=sm("lost"),lostM=sm("lostM"),aD=sm("accD"),aDM=sm("accDM"),aN=sm("acc"),aM=sm("accM"),attN=S.devis.filter(d=>dvAtt(d)&&(d.date||"").slice(0,4)===y).length,cmdM=sm("accM")-aDM,pc=(a,b)=>b?Math.round(a/b*100)+" %":"–";
   const W=720,H=220,L=58,R=84,T=12,B=26,pw=W-L-R,ph=H-T-B,hi=Math.max(obj,...tot,1)*1.04,stp=lxNice(hi/4),nt=Math.max(1,Math.ceil(hi/stp)),max=stp*nt,X=i=>L+pw*(i+.5)/12,Y=v=>T+ph-(v/max)*ph;
   let s='<svg class="lx-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Devis '+y+' : '+esc(eur(wonY))+' gagnés, '+esc(eur(pendY))+' en attente'+(obj?', objectif '+esc(eur(obj)):'')+'">';
   for(let k=0;k<=nt;k++){const v=stp*k,yy=Y(v);s+='<line class="'+(k?'gl':'ax')+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+esc(lxK(v))+'</text>'}
@@ -86,7 +86,7 @@ function lxPerf(){const y=String(new Date().getFullYear()),t=todayISO(),cm=+t.sl
   s+='</svg>';
   LXD.perf={kind:"line",xs:LX_MOIS.map((_,i)=>X(i)),lbl:LX_MOIS.map(m=>m+" "+y),rows:i=>[["var(--lx-s1)","Gagné (cumul)",eur(won[i])],["var(--lx-s2)","Gagné + en attente",eur(tot[i])]].concat(obj?[["dash","Objectif",eur(obj)]]:[])};
   const st='<div class="lx-st"><div><span>Gagné '+y+'</span><b>'+esc(eur(wonY))+'</b>'+(cmdM?'<span>dont '+esc(eur(cmdM))+' de commandes sans devis</span>':'')+'</div><div><span>Perdu '+y+'</span><b>'+esc(eur(lostM))+'</b><span>'+esc(pl(lostN,"devis","devis"))+'</span></div><div><span>En attente</span><b>'+esc(eur(pendY))+'</b></div>'+
-    '<div><span>Transformation des devis</span><b>'+pc(aD,aD+lostN)+' <small>en nombre</small> · '+pc(aDM,aDM+lostM)+' <small>en montant</small></b></div>'+
+    '<div><span>Taux net</span><b>'+pc(aN,aN+lostN)+' <small>en nombre</small> · '+pc(aM,aM+lostM)+' <small>en montant</small></b><span>taux global '+pc(aN,aN+lostN+attN)+' · '+pc(aM,aM+lostM+pendY)+'</span></div>'+
     '<div><span>Objectif</span><b>'+(obj?esc(eur(obj)):'<button type="button" class="more" data-nav="analyse">Fixer un objectif</button>')+'</b></div>'+(obj?'<div><span>Atteint</span><b>'+Math.round(wonY/obj*100)+' %</b></div>':'')+'</div>';
   const lg='<div class="lx-lg"><span><i style="--lxk:var(--lx-s1)"></i>Gagné (cumul)</span><span><i style="--lxk:var(--lx-s2)"></i>Gagné + en attente</span>'+(obj?'<span><i class="dash"></i>Objectif</span>':'')+'</div>';
   const dt=lxDt(["Mois","Gagné (cumul)","Gagné + en attente"],won.map((v,i)=>[LX_MOIS[i]+" "+y,eur(v),eur(tot[i])]));
@@ -98,8 +98,8 @@ function lxAssist(){const t=todayISO(),it=[];
   if(late)it.push(["crit","!",pl(late,"action en retard","actions en retard"),"À rattraper dans l'agenda",' data-agf="retard"']);
   const rel=typeof dvRelList==="function"?dvRelList():[];
   if(rel.length)it.push(["warn","€",pl(rel.length,"devis à relancer","devis à relancer"),eur(rel.reduce((s,d)=>s+dvSum(d).tot,0))+" en jeu",' data-dvv="relance"']);
-  const dorm=S.devis.filter(d=>d.statut==="attente"&&d.date&&d.date<addD(t,-90));
-  if(dorm.length)it.push(["warn","?",pl(dorm.length,"devis sans réponse depuis plus de 90 jours","devis sans réponse depuis plus de 90 jours"),"À relancer une dernière fois, ou à classer perdus",' data-dvv="attente"']);
+  const dorm=S.devis.filter(dvExp);
+  if(dorm.length)it.push(["warn","?",pl(dorm.length,"devis "+dvPJTxt(),"devis "+dvPJTxt()),"Comptés perdus dans les chiffres : à relancer une dernière fois, ou à classer",' data-dvv="attente"']);
   const todo=S.devis.filter(d=>typeof dvToDo==="function"&&dvToDo(d));
   if(todo.length)it.push(["info","✓",pl(todo.length,"devis accepté à réaliser","devis acceptés à réaliser"),"Prestations pas encore toutes faites",' data-dvv="arealiser"']);
   const pa=S.cibles.filter(c=>isActive(c)&&c.priorite==="A"&&!nextFor(c)).length;
@@ -124,7 +124,7 @@ function lxEvents(){const t=todayISO();
   return lxCard("Événements d'aujourd'hui",'<button type="button" class="more" data-nav="agenda">Agenda</button>',body)}
 
 /* ---------- Devis clés : les plus gros devis en attente ---------- */
-function lxKeyDeals(){const t=todayISO(),L=S.devis.filter(d=>d.statut==="attente").map(d=>({d,m:dvSum(d).tot})).sort((a,b)=>b.m-a.m).slice(0,6);
+function lxKeyDeals(){const t=todayISO(),L=S.devis.filter(dvAtt).map(d=>({d,m:dvSum(d).tot})).sort((a,b)=>b.m-a.m).slice(0,6);
   const body=L.length?'<div class="lx-li">'+L.map(({d,m})=>{const k=kOf(d.compteId),age=d.date?Math.round((new Date(t)-new Date(d.date))/864e5):null,rel=typeof dvRel==="function"&&dvRel(d);
     return '<button type="button" class="lx-it" data-dvid="'+esc(d.id)+'" style="--lxc:#FF5D2D"><span class="ic">'+LX_IC.devis+'</span><span class="t"><b>'+esc(k?k.nom:"Compte introuvable")+'</b><span>'+esc([d.numero?"N° "+d.numero:"",d.objet].filter(Boolean).join(" · "))+'</span></span>'+
       '<span class="v">'+esc(eur(m))+'<small'+(rel?' class="late"':'')+'>'+(age!=null?'depuis '+esc(pl(age,"jour")):'')+(rel?' · à relancer':'')+'</small></span></button>'}).join("")+'</div>'
