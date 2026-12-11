@@ -14,7 +14,7 @@ const AST={afaire:"À faire",fait:"Fait",annule:"Annulé"};
 const RO={
   opps:{l:"Opportunités (devis)",unit:["opportunité","opportunités"],rows:()=>S.devis,open:d=>"opp|"+d.id,name:d=>{const k=kOf(d.compteId);return (k?k.nom+" · ":"")+opName(d)},
     f:{compte:{l:"Compte",t:"txt",v:d=>kOfX(d.compteId).nom||"—"},etape:{l:"Étape",t:"enum",v:d=>OPL[opStage(d)],ord:d=>OPS.findIndex(x=>x[0]===opStage(d))},
-      piece:{l:"Pièce",t:"enum",v:d=>dvCmd(d)?"Commande sans devis":"Devis"},montant:{l:"Montant HT",t:"num",v:d=>dvSum(d).tot},realise:{l:"Montant réalisé",t:"num",v:d=>dvSum(d).real},
+      montant:{l:"Montant HT",t:"num",v:d=>dvSum(d).tot},realise:{l:"Montant réalisé",t:"num",v:d=>dvSum(d).real},
       date:{l:"Date du devis",t:"date",v:d=>d.date||""},rep:{l:"Date de réponse (gain ou perte)",t:"date",v:d=>d.statut==="accepte"?dAcc(d):dvLost(d)?dLost(d):""},
       famille:{l:"Famille de clients",t:"enum",v:d=>famX(kOf(d.compteId))},typecpt:{l:"Type de compte",t:"enum",v:d=>kOfX(d.compteId).type||"—"},
       typo:{l:"Typologie",t:"enum",v:d=>kOfX(d.compteId).typologie||"Non renseignée"},dept:{l:"Département",t:"enum",v:d=>dLabel(kOfX(d.compteId).dept)||"Non renseigné"},
@@ -71,25 +71,23 @@ const rpMesL=r=>{const O=RO[r.obj];return r.mes&&r.mes!=="n"&&O.f[r.mes]?"Somme 
 /* ---------- Graphiques d'un rapport ---------- */
 /* Synthèse des opportunités : émis, gagnés, perdus, en attente, en nombre et en montant, et taux de transformation des devis */
 function rpSynth(rows){const tot=d=>dvSum(d).tot,G=f=>{const L=rows.filter(f);return {n:L.length,m:L.reduce((a,d)=>a+tot(d),0)}};
-  const em=G(d=>d.statut!=="brouillon"),won=G(d=>d.statut==="accepte"),wonD=G(d=>d.statut==="accepte"&&!dvCmd(d)),cmd=G(d=>d.statut==="accepte"&&dvCmd(d)),lost=G(dvLost),lostR=G(d=>!dvLive(d)),lostX=G(dvExp),att=G(dvAtt),bro=G(d=>d.statut==="brouillon");
-  const pc=(a,b)=>b?Math.round(a/b*100)+" %":"–",dn=wonD.n+lost.n,dm=wonD.m+lost.m,nn=won.n+lost.n,nm=won.m+lost.m,gn=nn+att.n,gm=nm+att.m;
+  const em=G(d=>d.statut!=="brouillon"),won=G(d=>d.statut==="accepte"),lost=G(dvLost),lostR=G(d=>!dvLive(d)),lostX=G(dvExp),att=G(dvAtt),bro=G(d=>d.statut==="brouillon");
+  const pc=(a,b)=>b?Math.round(a/b*100)+" %":"–",nn=won.n+lost.n,nm=won.m+lost.m,gn=nn+att.n,gm=nm+att.m;
   const tile=(l,v,t,x)=>'<div><span>'+l+'</span><b>'+v+'</b><span>'+t+'</span>'+(x?'<span class="rp-ds">'+x+'</span>':'')+'</div>';
   const row=(l,x,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><td>'+l+'</td><td class="r num">'+x.n+'</td><td class="r num">'+pc(x.n,em.n)+'</td><td class="r num">'+esc(eur(x.m))+'</td><td class="r num">'+pc(x.m,em.m)+'</td></tr>';
   return '<div class="rp-syn"><div class="rp-tx rp-tx4">'+
-    tile("Taux net en nombre",pc(won.n,nn),won.n+" gagnés sur "+nn+" décidés",cmd.n?"devis seuls : "+pc(wonD.n,dn):"")+
-    tile("Taux net en montant",pc(won.m,nm),esc(eur(won.m))+" sur "+esc(eur(nm)),cmd.n?"devis seuls : "+pc(wonD.m,dm):"")+
+    tile("Taux net en nombre",pc(won.n,nn),won.n+" gagnés sur "+nn+" décidés")+
+    tile("Taux net en montant",pc(won.m,nm),esc(eur(won.m))+" sur "+esc(eur(nm)))+
     tile("Taux global en nombre",pc(won.n,gn),won.n+" gagnés sur "+gn+", en attente compris")+
     tile("Taux global en montant",pc(won.m,gm),esc(eur(won.m))+" sur "+esc(eur(gm))+", en attente compris")+'</div>'+
     '<table class="rp-t"><thead><tr><th></th><th class="r">Nombre</th><th class="r">% du nombre</th><th class="r">Montant HT</th><th class="r">% du montant</th></tr></thead><tbody>'+
-    row("<b>Total émis</b>",em,"tot")+row('<i class="sw sw-won"></i>Gagnés',won)+(cmd.n?row('<span class="rp-ind">dont devis</span>',wonD,"sub2")+row('<span class="rp-ind">dont commandes sans devis</span>',cmd,"sub2"):"")+
+    row("<b>Total émis</b>",em,"tot")+row('<i class="sw sw-won"></i>Gagnés',won)+
     row('<i class="sw sw-lost"></i>Perdus',lost)+(lostX.n?row('<span class="rp-ind">dont refusés</span>',lostR,"sub2")+row('<span class="rp-ind">dont '+esc(dvPJTxt())+'</span>',lostX,"sub2"):"")+
     row('<i class="sw sw-att"></i>En attente'+(dvPJ()?' (moins de '+dvPJ()+' jours)':''),att)+(bro.n?row('À envoyer (non compté dans le total émis)',bro,"sub2"):"")+'</tbody></table>'+
-    '<p class="sub">Taux net : gagnés ÷ (gagnés + perdus). Taux global : gagnés ÷ (gagnés + perdus + en attente).'+(cmd.n?' Une commande sans devis ne peut pas être perdue : le taux net des devis seuls est indiqué à part.':'')+'</p>'+dvPJCtl()+'</div>'}
+    '<p class="sub">Taux net : gagnés ÷ (gagnés + perdus). Taux global : gagnés ÷ (gagnés + perdus + en attente).'+'</p>'+dvPJCtl()+'</div>'}
 function rpChart(r,res,cid,g){g=g||r.graph||"barres";const L=res.G;
   if(g==="synthese")return r.obj==="opps"?rpSynth(res.rows):rpTable(r,res,10);
-  if(g==="metrique"){let x="";if(r.obj==="opps"&&!(r.flt||[]).some(f=>f.f==="piece")&&res.rows.some(dvCmd)){const c=res.rows.filter(dvCmd),M=r.mes&&r.mes!=="n"?RO.opps.f[r.mes]:null,v=L=>M?L.reduce((a,d)=>a+(Number(M.v(d))||0),0):L.length;
-      x='<span class="rp-split">dont devis '+esc(rpFmtFull(r,v(res.rows.filter(d=>!dvCmd(d)))))+' · commandes sans devis '+esc(rpFmtFull(r,v(c)))+'</span>'}
-    return '<div class="rp-met"><b>'+esc(rpFmtFull(r,res.tot.s))+'</b><span>'+esc(rpMesL(r))+' · '+esc(pl(res.tot.n,RO[r.obj].unit[0],RO[r.obj].unit[1]))+'</span>'+x+'</div>'}
+  if(g==="metrique"){return '<div class="rp-met"><b>'+esc(rpFmtFull(r,res.tot.s))+'</b><span>'+esc(rpMesL(r))+' · '+esc(pl(res.tot.n,RO[r.obj].unit[0],RO[r.obj].unit[1]))+'</span></div>'}
   if(g==="tableau"||!L.length)return rpTable(r,res,10);
   const lbl=L.map(x=>x.l),vals=L.map(x=>x.s);
   if(res.date&&(g==="ligne"||g==="barres")){const W=640,H=220,Lm=56,Rm=16,T=12,B=28,pw=W-Lm-Rm,ph=H-T-B,hi=Math.max(...vals,1)*1.05,stp=lxNice(hi/4),nt=Math.max(1,Math.ceil(hi/stp)),max=stp*nt,n=L.length,X=i=>Lm+pw*(i+.5)/n,Y=v=>T+ph-(v/max)*ph,bw=Math.min(24,pw/n*.6);
@@ -120,14 +118,11 @@ function rpTable(r,res,lim){const O=RO[r.obj],F=r.grp?O.f[r.grp]:null,M=r.mes&&r
 
 /* ---------- Rapports standard et enregistrés ---------- */
 const RP_STD=[
-  {id:"std-synth-devis",nom:"Synthèse des devis de l'année",obj:"opps",flt:[{f:"date",op:"per",v:"an"},{f:"piece",op:"eq",v:"Devis"}],grp:"",mes:"montant",graph:"synthese"},
-  {id:"std-synth-tout",nom:"Synthèse de l'année, devis et commandes sans devis",obj:"opps",flt:[{f:"date",op:"per",v:"an"}],grp:"",mes:"montant",graph:"synthese"},
-  {id:"std-gagne-mois",nom:"Gagné par mois, devis et commandes",obj:"opps",flt:[{f:"etape",op:"eq",v:"Gagné"},{f:"rep",op:"per",v:"an"}],grp:"rep",gu:"mois",mes:"montant",graph:"barres"},
+    {id:"std-synth-tout",nom:"Synthèse de l'année",obj:"opps",flt:[{f:"date",op:"per",v:"an"}],grp:"",mes:"montant",graph:"synthese"},
+  {id:"std-gagne-mois",nom:"Opportunités gagnées par mois",obj:"opps",flt:[{f:"etape",op:"eq",v:"Gagné"},{f:"rep",op:"per",v:"an"}],grp:"rep",gu:"mois",mes:"montant",graph:"barres"},
   {id:"std-pipeline",nom:"Pipeline ouvert par étape",obj:"opps",flt:[{f:"etape",op:"ne",v:"Gagné"},{f:"etape",op:"ne",v:"Perdu"}],grp:"etape",mes:"montant",graph:"barres"},
-  {id:"std-devis-mois",nom:"Devis gagnés par mois",obj:"opps",flt:[{f:"etape",op:"eq",v:"Gagné"},{f:"piece",op:"eq",v:"Devis"},{f:"rep",op:"per",v:"an"}],grp:"rep",gu:"mois",mes:"montant",graph:"barres"},
-  {id:"std-famille",nom:"Devis gagnés par famille (année)",obj:"opps",flt:[{f:"etape",op:"eq",v:"Gagné"},{f:"piece",op:"eq",v:"Devis"},{f:"rep",op:"per",v:"an"}],grp:"famille",mes:"montant",graph:"barres"},
-  {id:"std-top-comptes",nom:"Meilleurs comptes en devis gagnés (12 mois)",obj:"opps",flt:[{f:"etape",op:"eq",v:"Gagné"},{f:"piece",op:"eq",v:"Devis"},{f:"rep",op:"per",v:"12m"}],grp:"compte",mes:"montant",graph:"barres",top:10},
-  {id:"std-cmd-comptes",nom:"Commandes sans devis par compte (12 mois)",obj:"opps",flt:[{f:"piece",op:"eq",v:"Commande sans devis"},{f:"rep",op:"per",v:"12m"}],grp:"compte",mes:"montant",graph:"barres",top:10},
+  {id:"std-famille",nom:"Opportunités gagnées par famille (année)",obj:"opps",flt:[{f:"etape",op:"eq",v:"Gagné"},{f:"rep",op:"per",v:"an"}],grp:"famille",mes:"montant",graph:"barres"},
+  {id:"std-top-comptes",nom:"Meilleurs comptes (gagné sur 12 mois)",obj:"opps",flt:[{f:"etape",op:"eq",v:"Gagné"},{f:"rep",op:"per",v:"12m"}],grp:"compte",mes:"montant",graph:"barres",top:10},
   {id:"std-perdu",nom:"Opportunités perdues par famille (année)",obj:"opps",flt:[{f:"etape",op:"eq",v:"Perdu"},{f:"rep",op:"per",v:"an"}],grp:"famille",mes:"montant",graph:"barres"},
   {id:"std-emis-mois",nom:"Devis émis par mois (12 mois)",obj:"opps",flt:[{f:"date",op:"per",v:"12m"}],grp:"date",gu:"mois",mes:"montant",graph:"ligne"},
   {id:"std-act-type",nom:"Activités réalisées ce mois par type",obj:"activites",flt:[{f:"statut",op:"eq",v:"Fait"},{f:"date",op:"per",v:"mois"}],grp:"type",mes:"n",graph:"barres"},
@@ -223,18 +218,18 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
   if(a==="dash"){if(RP._draft||RPE){const n=vOf("rpNom");if(n)RP.nom=n;rpSave(RP);delete RP._draft}const D=tbAll()[0];if(!D)return;D.comps.push({rid:RP.id,w:RP.graph==="metrique"?4:6,g:RP.graph||"barres"});tbSaveAll();toast("Ajouté au tableau de bord « "+D.nom+" »");return}});
 
 /* ---------- Tableaux de bord ---------- */
-const TB_NEW=[{rid:"std-synth-devis",w:6,g:"synthese"},{rid:"std-synth-tout",w:6,g:"synthese"}];
+const TB_NEW=[{rid:"std-synth-tout",w:12,g:"synthese"}],TB_DROP=["std-synth-devis","std-cmd-comptes","std-devis-mois"];
 const TB_STD=[{id:"tb-pilotage",nom:"Pilotage commercial",comps:[{rid:"std-gagne-total",w:3,g:"metrique"},{rid:"std-perdu-total",w:3,g:"metrique"},{rid:"std-ouvert-total",w:3,g:"metrique"},{rid:"std-act-total",w:3,g:"metrique"}].concat(TB_NEW,[
   {rid:"std-gagne-mois",w:6,g:"barres"},{rid:"std-pipeline",w:6,g:"barres"},{rid:"std-famille",w:6,g:"barres"},{rid:"std-top-comptes",w:6,g:"barres"},
-  {rid:"std-cmd-comptes",w:6,g:"barres"},{rid:"std-devis-mois",w:6,g:"barres"},{rid:"std-act-mois",w:6,g:"ligne"},{rid:"std-act-type",w:6,g:"barres"},{rid:"std-membres",w:6,g:"barres"},{rid:"std-perdu",w:6,g:"barres"}])}];
-function tbAll(){if(!Array.isArray(S.settings.tbx)||!S.settings.tbx.length){S.settings.tbx=clone(TB_STD);S.settings.tbxV=2}
-  /* V4.1 : le tableau « Pilotage commercial » existant reçoit une seule fois le perdu, les synthèses et les commandes sans devis */
-  if(S.settings.tbxV!==2){const D=S.settings.tbx.find(x=>x.id==="tb-pilotage");if(D){const has=id=>D.comps.some(c=>c.rid===id);
+  {rid:"std-act-mois",w:6,g:"ligne"},{rid:"std-act-type",w:6,g:"barres"},{rid:"std-membres",w:6,g:"barres"},{rid:"std-perdu",w:6,g:"barres"}])}];
+function tbAll(){if(!Array.isArray(S.settings.tbx)||!S.settings.tbx.length){S.settings.tbx=clone(TB_STD);S.settings.tbxV=3}
+  /* V4.2 : le tableau « Pilotage commercial » existant reçoit une seule fois le perdu et la synthèse ; plus de distinction devis / commandes */
+  if(S.settings.tbxV!==3){S.settings.tbx.forEach(T=>{T.comps=T.comps.filter(c=>!TB_DROP.includes(c.rid));T.comps.forEach(c=>{if(c.rid==="std-synth-tout")c.w=12})});const D=S.settings.tbx.find(x=>x.id==="tb-pilotage");if(D){const has=id=>D.comps.some(c=>c.rid===id);
       const i=D.comps.findIndex(c=>c.rid==="std-ouvert-total");if(!has("std-perdu-total"))D.comps.splice(Math.max(0,i),0,{rid:"std-perdu-total",w:4,g:"metrique"});
       D.comps.filter(c=>c.g==="metrique"&&["std-gagne-total","std-perdu-total","std-ouvert-total","std-act-total"].includes(c.rid)).forEach(c=>{c.w=3});
       const j=D.comps.reduce((a,c,k)=>c.g==="metrique"?k:a,-1)+1;TB_NEW.slice().reverse().forEach(c=>{if(!has(c.rid))D.comps.splice(j,0,clone(c))});
-      if(!has("std-cmd-comptes")){const t=D.comps.findIndex(c=>c.rid==="std-top-comptes");D.comps.splice(t<0?D.comps.length:t+1,0,{rid:"std-cmd-comptes",w:6,g:"barres"})}}
-    S.settings.tbxV=2;try{lsSave()}catch(e){}}
+}
+    S.settings.tbxV=3;try{lsSave()}catch(e){}}
   return S.settings.tbx}
 const tbSaveAll=()=>lsSave();
 let TBE=false;
@@ -272,32 +267,31 @@ document.addEventListener("input",e=>{const t=e.target;if(S.tab==="tbx"&&t.datas
 /* ---------- Prévisions ---------- */
 function pvData(y){const t=todayISO(),cy=t.slice(0,4),obj=Number((S.settings.dvObj||{})[y])||0;
   /* Taux de transformation en montant sur 12 mois glissants, et délai moyen de réponse */
-  /* Taux de transformation des devis (hors commandes sans devis) sur 12 mois glissants, en montant et en nombre */
-  const dR=d=>d.statut==="accepte"?dAcc(d):dLost(d),dec=S.devis.filter(d=>(d.statut==="accepte"||dvLost(d))&&!dvCmd(d)&&dR(d)>=addD(t,-365)),win=dec.filter(d=>d.statut==="accepte");const accM=win.reduce((s,d)=>s+opTot(d),0),allM=dec.reduce((s,d)=>s+opTot(d),0);
-  const tx=allM?accM/allM:0,txN=dec.length?win.length/dec.length:0;
-  const decG=S.devis.filter(d=>(d.statut==="accepte"||dvLost(d))&&dR(d)>=addD(t,-365)),winG=decG.filter(d=>d.statut==="accepte"),mG=L=>L.reduce((s,d)=>s+opTot(d),0),txG=mG(decG)?mG(winG)/mG(decG):0,txGN=decG.length?winG.length/decG.length:0;/* Les devis importés d'Excel ont souvent une date de réponse égale à la date du devis : on ne garde que les vrais délais */
+  /* Taux net sur 12 mois glissants (gagnés ÷ gagnés + perdus), en montant et en nombre */
+  const dR=d=>d.statut==="accepte"?dAcc(d):dLost(d),dec=S.devis.filter(d=>(d.statut==="accepte"||dvLost(d))&&dR(d)>=addD(t,-365)),win=dec.filter(d=>d.statut==="accepte");const accM=win.reduce((s,d)=>s+opTot(d),0),allM=dec.reduce((s,d)=>s+opTot(d),0);
+  const tx=allM?accM/allM:0,txN=dec.length?win.length/dec.length:0;/* Les devis importés d'Excel ont souvent une date de réponse égale à la date du devis : on ne garde que les vrais délais */
   const dl=dec.filter(d=>d.date&&d.dateRep&&d.dateRep>d.date).map(d=>ageJ(d.date)-ageJ(d.dateRep));const delai=dl.length?Math.max(1,Math.round(dl.reduce((a,b)=>a+b,0)/dl.length)):30;
-  const M=Array.from({length:12},(_,i)=>({m:y+"-"+pad(i+1),obj:obj/12,won:0,wonA:0,cmd:0,wonN:0,lost:0,lostN:0,pipe:0,pond:0,n:0}));
-  S.devis.forEach(d=>{if(d.statut==="accepte"){const a=dAcc(d);if(a.slice(0,4)===y){const x=M[+a.slice(5,7)-1];x.won+=opTot(d);x.wonA++;if(dvCmd(d))x.cmd+=opTot(d);else x.wonN++}}
+  const M=Array.from({length:12},(_,i)=>({m:y+"-"+pad(i+1),obj:obj/12,won:0,wonA:0,lost:0,lostN:0,pipe:0,pond:0,n:0}));
+  S.devis.forEach(d=>{if(d.statut==="accepte"){const a=dAcc(d);if(a.slice(0,4)===y){const x=M[+a.slice(5,7)-1];x.won+=opTot(d);x.wonA++}}
     else if(dvLost(d)){const a=dLost(d);if(a.slice(0,4)===y){const x=M[+a.slice(5,7)-1];x.lost+=opTot(d);x.lostN++}}
     else if(dvAtt(d)){let e=d.date?addD(d.date,delai):t;if(e<t)e=t;if(e.slice(0,4)!==y)return;const i=+e.slice(5,7)-1,dorm=d.date&&d.date<addD(t,-90);M[i].pipe+=opTot(d);M[i].n++;if(!dorm)M[i].pond+=opTot(d)*tx}});
-  return {M,obj,tx,txN,txG,txGN,delai,cur:y===cy?+t.slice(5,7)-1:(y<cy?12:-1)}}
+  return {M,obj,tx,txN,delai,cur:y===cy?+t.slice(5,7)-1:(y<cy?12:-1)}}
 let PVY=thisY();
 function renderPrev(){const el=$("#view-prev"),y=PVY,P=pvData(y),M=P.M,sum=(L,f)=>L.reduce((s,x)=>s+x[f],0);
   const yrs=[...new Set(S.devis.map(d=>(d.date||"").slice(0,4)).filter(Boolean).concat([thisY(),String(+thisY()+1)]))].sort().reverse();
   const won=sum(M,"won"),pond=sum(M,"pond"),pipe=sum(M,"pipe");
   let h='<div class="page-h lv-h"><div class="grow"><span class="crumb">Prévisions</span><h2><button type="button" class="lv-vs" data-pvy="1" aria-haspopup="menu">Prévisions '+esc(y)+CARET+'</button></h2>'+
-    '<p class="sub">Gagné par date de réponse · pipeline réparti à la date de devis + '+pl(P.delai,"jour")+' (délai moyen de réponse) · taux net sur 12 mois : '+Math.round(P.txGN*100)+' % en nombre, '+Math.round(P.txG*100)+' % en montant · devis seuls : '+Math.round(P.txN*100)+' % et '+Math.round(P.tx*100)+' %, taux utilisé pour le pondéré puisque le pipeline ne contient que des devis'+(dvPJ()?' · devis '+esc(dvPJTxt())+' comptés perdus':'')+'</p></div>'+
+    '<p class="sub">Gagné par date de réponse · pipeline réparti à la date de devis + '+pl(P.delai,"jour")+' (délai moyen de réponse) · taux net sur 12 mois : '+Math.round(P.txN*100)+' % en nombre, '+Math.round(P.tx*100)+' % en montant (taux en montant utilisé pour le pondéré)'+(dvPJ()?' · devis '+esc(dvPJTxt())+' comptés perdus':'')+'</p></div>'+
     '<div class="bar">'+dvPJCtl()+'<label class="pv-obj">Objectif annuel <input type="number" min="0" step="1000" id="pvObj" value="'+(P.obj||"")+'" placeholder="ex. 600000"> €</label><button class="btn" type="button" data-nav="analyse">Analyse des devis</button></div></div>';
   h+='<div class="kpis6 pv-k">'+[["Objectif",P.obj?eur(P.obj):"—",""],["Gagné",eur(won),P.obj?Math.round(won/P.obj*100)+" % de l'objectif":""],["Pipeline ouvert",eur(pipe),pl(sum(M,"n"),"devis en attente","devis en attente")],
-    ["Pondéré",eur(pond),"au taux devis de "+Math.round(P.tx*100)+" % en montant"],["Gagné + pondéré",eur(won+pond),P.obj?Math.round((won+pond)/P.obj*100)+" % de l'objectif":""],["Écart à l'objectif",P.obj?eur(Math.max(0,P.obj-won-pond)):"—",P.obj?(won+pond>=P.obj?"objectif atteignable":"reste à trouver"):"fixez un objectif"]]
+    ["Pondéré",eur(pond),"au taux net de "+Math.round(P.tx*100)+" % en montant"],["Gagné + pondéré",eur(won+pond),P.obj?Math.round((won+pond)/P.obj*100)+" % de l'objectif":""],["Écart à l'objectif",P.obj?eur(Math.max(0,P.obj-won-pond)):"—",P.obj?(won+pond>=P.obj?"objectif atteignable":"reste à trouver"):"fixez un objectif"]]
     .map(([l,v,d])=>'<div class="kpi"><span class="lbl">'+esc(l)+'</span><span class="v">'+esc(v)+'</span><span class="d">'+esc(d)+'</span></div>').join("")+'</div>';
-  const row=(lbl,L,cls,open)=>{const o=sum(L,"obj"),w=sum(L,"won"),c=sum(L,"cmd"),wn=sum(L,"wonA"),l=sum(L,"lost"),ln=sum(L,"lostN"),p=sum(L,"pipe"),q=sum(L,"pond"),wd=w-c;
+  const row=(lbl,L,cls,open)=>{const o=sum(L,"obj"),w=sum(L,"won"),wn=sum(L,"wonA"),l=sum(L,"lost"),ln=sum(L,"lostN"),p=sum(L,"pipe"),q=sum(L,"pond");
     const tx=wn+ln?Math.round(wn/(wn+ln)*100)+" % · "+(w+l?Math.round(w/(w+l)*100):0)+" %":"—";
-    return '<tr class="'+(cls||'')+'"'+(open?' data-pvq="'+open+'"':'')+'><td>'+lbl+'</td><td class="r num">'+(P.obj?esc(eur(o)):"—")+'</td><td class="r num">'+esc(eur(w))+'</td><td class="r num sub">'+(c?esc(eur(c)):"—")+'</td><td class="r num">'+(P.obj?(o?Math.round(w/o*100):0)+" %":"—")+'</td>'+
+    return '<tr class="'+(cls||'')+'"'+(open?' data-pvq="'+open+'"':'')+'><td>'+lbl+'</td><td class="r num">'+(P.obj?esc(eur(o)):"—")+'</td><td class="r num">'+esc(eur(w))+'</td><td class="r num">'+(P.obj?(o?Math.round(w/o*100):0)+" %":"—")+'</td>'+
       '<td class="r num">'+(l?esc(eur(l))+'<span class="sub"> ('+ln+')</span>':"—")+'</td><td class="r num">'+tx+'</td><td class="r num">'+esc(eur(p))+'</td><td class="r num">'+esc(eur(q))+'</td><td class="r num"><b>'+esc(eur(w+q))+'</b></td><td class="r num'+(P.obj&&w+q<o?' late':'')+'">'+(P.obj?esc(eur(o-w-q)):"—")+'</td></tr>'};
   const OPENQ=PVOPEN;
-  h+='<div class="list-wrap"><table class="tbl pv-t"><thead><tr><th>Période</th><th class="r">Objectif</th><th class="r">Gagné</th><th class="r">dont commandes sans devis</th><th class="r">Atteinte</th><th class="r">Perdu</th><th class="r" title="Taux net : gagnés ÷ (gagnés + perdus), en nombre puis en montant">Taux net (nb · €)</th><th class="r">Pipeline</th><th class="r">Pondéré</th><th class="r">Gagné + pondéré</th><th class="r">Écart</th></tr></thead><tbody>'+
+  h+='<div class="list-wrap"><table class="tbl pv-t"><thead><tr><th>Période</th><th class="r">Objectif</th><th class="r">Gagné</th><th class="r">Atteinte</th><th class="r">Perdu</th><th class="r" title="Taux net : gagnés ÷ (gagnés + perdus), en nombre puis en montant">Taux net (nb · €)</th><th class="r">Pipeline</th><th class="r">Pondéré</th><th class="r">Gagné + pondéré</th><th class="r">Écart</th></tr></thead><tbody>'+
     [0,1,2,3].map(q=>{const L=M.slice(q*3,q*3+3),op=OPENQ.has(q);return row('<button type="button" class="kx" aria-expanded="'+op+'">'+(op?'▾':'▸')+'</button> T'+(q+1)+' '+esc(y),L,"pv-q",String(q))+(op?L.map((m,i)=>row('<span class="pv-m">'+esc(MOIS_C[q*3+i])+'</span>'+(q*3+i===P.cur?' <span class="pill op-env">en cours</span>':''),[m],"pv-mr")).join(""):"")}).join("")+
     row("<b>Année "+esc(y)+"</b>",M,"pv-y")+'</tbody></table></div>';
   /* Opportunités attendues ce mois-ci */

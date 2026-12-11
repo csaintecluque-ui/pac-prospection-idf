@@ -454,6 +454,6 @@ table.cpl-t th{font:600 12px var(--f-ui);letter-spacing:0;text-transform:none}
 .pj-ctl .sub{font-size:11.5px}
 .dv-pj{margin:6px 0 2px}
 .rp-tx4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.tb-c .rp-tx4,.tb-comp .rp-tx4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tb-c:not([style*="span 12"]) .rp-tx4{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:900px){.rp-tx4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .op-expn{flex:1 1 100%;color:var(--bad)}

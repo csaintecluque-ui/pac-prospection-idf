@@ -146,14 +146,14 @@ function opMove(id,s){const d=S.devis.find(x=>x.id===id),force=s==="lostok";if(f
   const k=kOf(d.compteId);toast("Opportunité « "+(k?k.nom:opName(d))+" » : "+OPL[s].toLowerCase()+(cl?" · compte passé en client existant":""))}
 LVDEF.opps={sec:"opps",title:"Opportunités",unit:["opportunité","opportunités"],empty:"Aucune opportunité dans cette vue",
   rows:()=>S.devis,
-  views:[["ouvertes","Opportunités ouvertes",opOpen],["relance","À relancer",d=>dvRel(d)],["arealiser","Gagnées à réaliser",d=>dvToDo(d)],["devisgagnes","Devis gagnés cette année",d=>d.statut==="accepte"&&!dvCmd(d)&&dAcc(d).slice(0,4)===thisY()],["commandes","Commandes sans devis cette année",d=>dvCmd(d)&&dAcc(d).slice(0,4)===thisY()],
+  views:[["ouvertes","Opportunités ouvertes",opOpen],["relance","À relancer",d=>dvRel(d)],["arealiser","Gagnées à réaliser",d=>dvToDo(d)],
     ["gagnees","Gagnées cette année",d=>d.statut==="accepte"&&dAcc(d).slice(0,4)===thisY()],["perdues","Perdues cette année",d=>dvLost(d)&&dLost(d).slice(0,4)===thisY()],["sansrep","Sans réponse, comptées perdues",dvExp],
     ["mois","Créées ce mois-ci",d=>(d.date||"").slice(0,7)===todayISO().slice(0,7)],["toutes","Toutes les opportunités",()=>true]],
   sort:{k:"date",dir:-1},
   hay:d=>{const k=kOf(d.compteId);return [d.numero,(d.refs||[]).join(" "),d.objet,k?k.nom:"",k?k.ville:"",d.lignes.map(l=>l.presta).join(" ")].join(" ")},
   rowAttr:d=>'data-crmopen="opp|'+esc(d.id)+'"',
   sum:L=>eur(L.reduce((s,d)=>s+opTot(d),0))+" HT",
-  cols:[{k:"nom",l:"Opportunité",v:d=>opName(d),h:d=>'<button type="button" class="lk strong" data-crmopen="opp|'+esc(d.id)+'">'+esc(opName(d))+'</button>'+(d.numero||dvCmd(d)?'<div class="sub">'+esc([d.numero?"N° "+d.numero:"",dvCmd(d)?"commande sans devis":""].filter(Boolean).join(" · "))+'</div>':'')},
+  cols:[{k:"nom",l:"Opportunité",v:d=>opName(d),h:d=>'<button type="button" class="lk strong" data-crmopen="opp|'+esc(d.id)+'">'+esc(opName(d))+'</button>'+(d.numero?'<div class="sub">N° '+esc(d.numero)+'</div>':'')},
     {k:"compte",l:"Compte",v:d=>(kOf(d.compteId)||{}).nom||"",h:d=>kLink(kOf(d.compteId))},
     {k:"mt",l:"Montant HT",num:true,v:d=>opTot(d),h:d=>esc(eur(opTot(d)))},
     {k:"etape",l:"Étape",v:d=>OPS.findIndex(x=>x[0]===opStage(d)),h:d=>opPill(d)},
@@ -182,7 +182,7 @@ function renderOpp(){const el=$("#view-opp"),d=S.devis.find(x=>x.id===S.arg.opp)
   const acts=(open?'<button class="btn" type="button" data-dvrel="'+esc(d.id)+'">'+I_MAIL+'Relancer</button>':'')+'<button class="btn" type="button" data-dvid="'+esc(d.id)+'">Modifier</button>'+
     (k?'<button class="btn" type="button" data-anew="appel" data-k="'+esc(k.id)+'">'+I_EV.appel+'Appel</button>':'');
   let h='<div class="page-h rec-crumb"><span class="crumb"><button type="button" data-nav="opps">Opportunités</button>›<span>'+esc(opName(d))+'</span></span></div>';
-  h+=recHead("opp","Opportunité · "+(dvCmd(d)?"commande sans devis":"devis")+(d.numero?" N° "+d.numero:""),esc(opName(d)),(k?kLink(k):'<span class="sub">Compte introuvable</span>')+(d.objet&&d.objet.length>70?'<span class="sub">'+esc(d.objet)+'</span>':''),acts,
+  h+=recHead("opp","Opportunité · devis"+(d.numero?" N° "+d.numero:""),esc(opName(d)),(k?kLink(k):'<span class="sub">Compte introuvable</span>')+(d.objet&&d.objet.length>70?'<span class="sub">'+esc(d.objet)+'</span>':''),acts,
     [["Compte",k?kLink(k):""],["Montant HT",esc(eur(s.tot))+(s.estN?' <span class="sub">(prélèvements estimatifs)</span>':'')],["Étape",opPill(d)],["Date du devis",esc(fdate(d.date))],
      open?["Relance",r?'<span class="'+(r<=t?'late':'')+'">'+(r<=t?'due le ':'le ')+esc(fdate(r))+'</span>':"—"]:["Réponse",dvExp(d)?'<span class="late">sans réponse · comptée perdue le '+esc(fdate(dLost(d)))+'</span>':esc(fdate(d.dateRep))],["Contact",ct?esc(ct.nom||ct.mail):""]]);
   /* Chemin des étapes */
