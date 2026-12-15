@@ -4,7 +4,7 @@
 
 /* ================= V3 · Calendrier, tableau de bord, agenda ================= */
 const UIK="pac-idf-ui3";
-const UI=(()=>{const d={cal:{tdb:{mode:"semaine",ref:""},agenda:{mode:"mois",ref:""}},ag:{vue:"liste",f:"afaire",type:"",q:"",lim:250},kv:{v:"prosp",q:"",sec:"",fam:"",dp:"",ag:"",ty:"",ca:"",sort:"next",lim:150},histF:""};
+const UI=(()=>{const d={cal:{tdb:{mode:"semaine",ref:""},agenda:{mode:"mois",ref:""}},ag:{vue:"liste",f:"afaire",type:"",q:"",lim:250},kv:{v:"prosp",q:"",sec:"",fam:"",dp:"",ag:"",ty:"",ca:"",cm:"",sort:"next",lim:150},histF:""};
   try{const r=JSON.parse(localStorage.getItem(UIK)||"{}");return Object.assign(d,r,{cal:Object.assign(d.cal,r.cal||{}),ag:Object.assign(d.ag,r.ag||{},{q:"",lim:250}),kv:Object.assign(d.kv,r.kv||{},{q:"",lim:150})})}catch(e){return d}})();
 const uiSave=()=>{try{localStorage.setItem(UIK,JSON.stringify({cal:UI.cal,ag:{vue:UI.ag.vue,f:UI.ag.f,type:UI.ag.type},kv:{v:UI.kv.v,sec:UI.kv.sec,fam:UI.kv.fam,dp:UI.kv.dp,ag:UI.kv.ag,sort:UI.kv.sort}}))}catch(e){}};
 

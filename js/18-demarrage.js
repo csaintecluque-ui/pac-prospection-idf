@@ -64,7 +64,7 @@ document.addEventListener("click",async e=>{
   if(d.act==="backup"){await doBackup();return}
   if(d.act==="export"){exportMenu();return}
   /* Comptes */
-  if(d.kv){UI.kv.v=d.kv;UI.kv.vq="";UI.kv.lim=150;uiSave();render();return}
+  if(d.kv){UI.kv.v=d.kv;if(d.kv==="Prescripteur"&&UI.kv.sort==="next")UI.kv.sort="sg";UI.kv.vq="";UI.kv.lim=150;uiSave();render();return}
   if(d.act==="kmore"){UI.kv.lim+=150;render();return}
   if(d.act==="kimport"){histoMenu();return}
   if(t.matches("tr[data-kid]")){showTab("compte",d.kid);return}

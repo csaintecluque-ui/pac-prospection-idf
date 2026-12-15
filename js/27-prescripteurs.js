@@ -105,17 +105,17 @@ function prAnalyse(y){const L=prList();if(!L.length)return "";
 function prIs(k){if(!k)return false;
   if(k.type==="Prescripteur"||nh(k.typologie)==="prescripteur"||/prescripteur/.test(nh(k.segment)))return true;
   const X=prIX();return X.rec.has(k.id)||X.dv.has(k.id)}
-/* Chiffres d'un compte pour la vue Prescripteurs. fact : CA facturé (historique importé, sinon listes clients) ;
-   sg : signé = devis acceptés du compte + devis qu'il a apportés (directs et par ses recommandés) ; att : en attente, idem ; ap : part apportée.
-   Pour une tête de groupe : somme du groupe et de ses sites. */
-function prCA(k){const L=isGrp(k)?[k].concat(sitesOf(k.id)):[k],r={fact:0,own:0,ap:0,att:0};
-  L.forEach(x=>{r.fact+=x.histo?hCA(x):caOf(x.id);
-    S.devis.forEach(d=>{if(d.compteId!==x.id||d.statut==="brouillon")return;const m=dvSum(d).tot;if(d.statut==="accepte")r.own+=m;else if(dvAtt(d))r.att+=m});
-    const st=prStats(x.id,"");r.ap+=st.dir.accM+st.ind.accM;r.att+=st.dir.attM+st.ind.attM});
+/* CA signé d'un compte pour la vue Prescripteurs : devis acceptés (devis, bons de commande et factures importés) du compte,
+   plus ceux des clients qu'il a recommandés, directement ou en chaîne. cm : ne garde que les devis de ce commercial (apporteur du devis).
+   Pour une tête de groupe : somme du groupe et de ses sites, chaque devis compté une seule fois. */
+function prCA(k,cm){const L=isGrp(k)?[k].concat(sitesOf(k.id)):[k],r={fact:0,own:0,ap:0,n:0},seen=new Set(),
+  ok=d=>d.statut==="accepte"&&!seen.has(d.id)&&(!cm||d.apporteur===cm),take=(d,key)=>{seen.add(d.id);r[key]+=dvSum(d).tot;r.n++};
+  L.forEach(x=>{r.fact+=x.histo?hCA(x):caOf(x.id);dvOf(x.id).forEach(d=>{if(ok(d))take(d,"own")})});
+  L.forEach(x=>{const st=prStats(x.id,"");st.dirL.concat(st.indL).forEach(d=>{if(ok(d))take(d,"ap")})});
   r.sg=r.own+r.ap;return r}
 /* Cellule « CA signé » d'une ligne de la liste des comptes (vue Prescripteurs) */
-function prCell(k){const c=prCA(k);if(!c.sg&&!c.att)return '<td class="r num"><span class="sub">—</span></td>';
-  return '<td class="r num">'+(c.sg?'<b>'+eur(c.sg)+'</b>':'<span class="sub">—</span>')+(c.ap?'<div class="sub">'+(c.own?'dont '+eur(c.ap)+' apporté':'apporté par ses recommandés')+'</div>':'')+(c.att?'<div class="sub">'+eur(c.att)+' en attente</div>':'')+'</td>'}
+function prCell(k,cm){const c=prCA(k,cm);if(!c.sg)return '<td class="r num"><span class="sub">—</span></td>';
+  return '<td class="r num"><b>'+eur(c.sg)+'</b><div class="sub">'+pl(c.n,"devis","devis")+(c.ap?' · dont '+eur(c.ap)+' via ses recommandés':'')+(isGrp(k)?' · ensemble du groupe':'')+'</div></td>'}
 
 /* Comptes : vue « Apportés par un prescripteur » */
 if(!KV.some(x=>x[0]==="presc"))KV.push(["presc","Apportés par un prescripteur",k=>!!(k.prescId&&k.prescId!==k.id&&kOf(k.prescId))]);
