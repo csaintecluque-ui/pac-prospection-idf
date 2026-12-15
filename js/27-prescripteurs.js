@@ -34,12 +34,12 @@ function prStats(id,y){const T=prTree(id),dir=prDv(id),seen=new Set(dir.map(d=>d
   T.forEach(t=>prDv(t.k.id).forEach(d=>{if(!seen.has(d.id)){seen.add(d.id);ind.push(d)}}));
   return {T,n1:T.filter(t=>t.lvl===1).length,n2:T.filter(t=>t.lvl>1).length,dir:prSum(dir,y),ind:prSum(ind,y),dirL:dir,indL:ind}}
 /* Prescripteurs : comptes de type Prescripteur, et tout compte qui a recommandé un compte ou apporté un devis */
-function prList(){const X=prIX(),ids=new Set([...X.rec.keys(),...X.dv.keys()]);S.comptes.forEach(k=>{if(k.type==="Prescripteur")ids.add(k.id)});return [...ids].map(kOf).filter(Boolean)}
+function prList(){const X=prIX(),ids=new Set([...X.rec.keys(),...X.dv.keys()]);S.comptes.forEach(k=>{if(prIs(k))ids.add(k.id)});return [...ids].map(kOf).filter(Boolean)}
 const prTx=s=>s.acc+s.lost?Math.round(s.acc/(s.acc+s.lost)*100)+" %":"—";
 
 /* Liste de choix : les prescripteurs d'abord, puis les autres comptes */
-function prDL(){const L=S.comptes.slice().sort((a,b)=>((b.type==="Prescripteur")-(a.type==="Prescripteur"))||a.nom.localeCompare(b.nom,"fr"));
-  return '<datalist id="prList">'+L.map(k=>'<option value="'+esc(k.nom)+'"'+(k.type==="Prescripteur"?' label="Prescripteur"':'')+'>').join("")+'</datalist>'}
+function prDL(){const L=S.comptes.slice().sort((a,b)=>((prIs(b)?1:0)-(prIs(a)?1:0))||a.nom.localeCompare(b.nom,"fr"));
+  return '<datalist id="prList">'+L.map(k=>'<option value="'+esc(k.nom)+'"'+(prIs(k)?' label="Prescripteur"':'')+'>').join("")+'</datalist>'}
 /* Champ « Recommandé par » de la fenêtre compte */
 function prField(k){return '<div class="f"><label class="lbl" for="km-presc">Recommandé par</label><input type="text" id="km-presc" list="prList" value="'+esc((kOf(k.prescId)||{}).nom||"")+'" placeholder="Prescripteur ou client qui vous a fait connaître ce compte" autocomplete="off">'+prDL()+'</div>'}
 /* Contrôle à l'enregistrement d'un compte : renvoie un message d'erreur, ou "" (k.prescId est alors à jour) */
@@ -57,7 +57,7 @@ function prDvCheck(d){if(d._prescTxt&&!d.prescId)return "Prescripteur « "+d._pr
 /* Fiche compte : ligne « Recommandé par » et panneau des recommandations */
 function prKv(k){const p=kOf(k.prescId);return p&&p.id!==k.id?'<dt>Recommandé par</dt><dd><button type="button" class="lk" data-kopen="'+esc(p.id)+'">'+esc(p.nom)+'</button></dd>':''}
 function prPanel(k){const X=prIX(),has=X.rec.has(k.id)||X.dv.has(k.id);
-  if(!has&&k.type!=="Prescripteur")return "";
+  if(!has&&!prIs(k))return "";
   const y=String(new Date().getFullYear()),st=prStats(k.id,""),sy=prStats(k.id,y);
   let h='<div class="panel pr-p"><div class="ph"><h2>Recommandations</h2><span class="sub num">'+st.T.length+'</span><button type="button" class="more" data-prnew="'+esc(k.id)+'" title="Créer un compte recommandé par '+esc(k.nom)+'">+ Compte apporté</button></div>';
   if(!has)return h+'<p class="hint">Aucun compte ni devis apporté pour l\'instant. Quand ce prescripteur vous recommande un client, renseignez « Recommandé par » sur la fiche du client (ou « Prescrit par » sur le devis), ou créez le compte d\'ici.</p></div>';
@@ -99,6 +99,23 @@ function prAnalyse(y){const L=prList();if(!L.length)return "";
       '<td class="r num"><b>'+(st.dir.accM?eur(st.dir.accM):"—")+'</b></td><td class="r num">'+(st.ind.accM?eur(st.ind.accM):"—")+'</td><td class="r num">'+(st.dir.attM+st.ind.attM?eur(st.dir.attM+st.ind.attM):"—")+'</td><td class="r num">'+prTx(st.dir)+'</td></tr>'}).join("")+
     '</tbody></table></div>'+(act.length>60?'<p class="hint">+ '+pl(act.length-60,"autre prescripteur","autres prescripteurs")+'</p>':'');
   return h+'</div>'}
+
+/* V4.2.5 · Prescripteur au sens large : type Prescripteur, typologie Prescripteur, segment « (prescripteur) »,
+   ou compte qui a recommandé un compte ou apporté un devis. Sert à la vue Comptes › Prescripteurs, à Analyse et à la liste de choix. */
+function prIs(k){if(!k)return false;
+  if(k.type==="Prescripteur"||nh(k.typologie)==="prescripteur"||/prescripteur/.test(nh(k.segment)))return true;
+  const X=prIX();return X.rec.has(k.id)||X.dv.has(k.id)}
+/* Chiffres d'un compte pour la vue Prescripteurs. fact : CA facturé (historique importé, sinon listes clients) ;
+   sg : signé = devis acceptés du compte + devis qu'il a apportés (directs et par ses recommandés) ; att : en attente, idem ; ap : part apportée.
+   Pour une tête de groupe : somme du groupe et de ses sites. */
+function prCA(k){const L=isGrp(k)?[k].concat(sitesOf(k.id)):[k],r={fact:0,own:0,ap:0,att:0};
+  L.forEach(x=>{r.fact+=x.histo?hCA(x):caOf(x.id);
+    S.devis.forEach(d=>{if(d.compteId!==x.id||d.statut==="brouillon")return;const m=dvSum(d).tot;if(d.statut==="accepte")r.own+=m;else if(dvAtt(d))r.att+=m});
+    const st=prStats(x.id,"");r.ap+=st.dir.accM+st.ind.accM;r.att+=st.dir.attM+st.ind.attM});
+  r.sg=r.own+r.ap;return r}
+/* Cellule « CA signé » d'une ligne de la liste des comptes (vue Prescripteurs) */
+function prCell(k){const c=prCA(k);if(!c.sg&&!c.att)return '<td class="r num"><span class="sub">—</span></td>';
+  return '<td class="r num">'+(c.sg?'<b>'+eur(c.sg)+'</b>':'<span class="sub">—</span>')+(c.ap?'<div class="sub">'+(c.own?'dont '+eur(c.ap)+' apporté':'apporté par ses recommandés')+'</div>':'')+(c.att?'<div class="sub">'+eur(c.att)+' en attente</div>':'')+'</td>'}
 
 /* Comptes : vue « Apportés par un prescripteur » */
 if(!KV.some(x=>x[0]==="presc"))KV.push(["presc","Apportés par un prescripteur",k=>!!(k.prescId&&k.prescId!==k.id&&kOf(k.prescId))]);
